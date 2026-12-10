@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Client planning demo</title>
+<meta name="claude:search" content="An advisor-led interactive demo of a full financial plan for people who work at public tech companies. The advisor enters the client's income, RSU vests, company stock, brokerage, 401(k) and Roth IRA balances and savings with sliders, then steps through ten screens: clarity questions, coverage of a portfolio versus a plan, growth before and after taxes, RSU withholding, single-stock concentration, account types, down-market income and the planning process. White page, navy and gold, serif headlines.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a private-bank client briefing, calm and exact, run by the advisor across the table
+   IDEA a bound planning folio: one leaf per step, the client's own figures carried through every leaf
+   PICTURE each step's right side is the live figure: net worth bar, coverage ring, growth gap, withholding gap, stock drop, account grid, income routes, process route
+   COLOUR pure white, navy #0B2340 leads, rich gold #B08A2E marks what matters, silver #8E96A1 for the rest; fixed light by brand
+   TYPE EB Garamond for headlines and big figures, Inter for text and controls
+   LAYOUT laptop: slim top rail, then text left (5) and live figure right (7); under 860px it stacks text, figure, controls */
+:root{color-scheme:light;--bg:#fff;--ink:#0B2340;--char:#2C2C2C;--gold:#B08A2E;--gold2:#8C6C1F;--sil:#8E96A1;--mute:#5B6470;--rule:#D5D9DF;--line:#C3C8CF;--tint:#F3F4F6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:#fff;color:var(--ink)}
+body{font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}
+.serif{font-family:"EB Garamond",Georgia,serif}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--rule)}
+.topin{max-width:1320px;margin:0 auto;padding:12px max(3vw,16px);display:flex;align-items:center;gap:20px}
+.mark{font-size:11px;font-weight:700;letter-spacing:.18em;white-space:nowrap}
+.rail{display:flex;gap:4px;flex:1;overflow-x:auto;scrollbar-width:none;justify-content:center}
+.rail::-webkit-scrollbar{display:none}
+.rail button{flex:none;border:0;background:none;padding:8px 9px;font-size:12.5px;color:var(--mute);white-space:nowrap;border-radius:99px;min-height:36px}
+.rail button.done{color:var(--ink)}
+.rail button.on{background:var(--ink);color:#fff}
+.count{font-size:13px;color:var(--mute);white-space:nowrap}
+@media(max-width:860px){.rail{justify-content:flex-start}.count{display:none}}
+@media(max-width:600px){.topin{flex-wrap:wrap;gap:6px}.rail{flex-basis:100%}}
+</style>
+<header class="top"><div class="topin">
+<span class="mark">HEDUM DISTRICT OFFICE</span>
+<nav class="rail" id="rail" aria-label="Demo steps"></nav>
+<span class="count num" id="count">1 / 10</span>
+</div></header>
+
+<style>
+.stage{max-width:1240px;margin:0 auto;padding:clamp(28px,4.5vw,64px) max(4vw,16px) 120px}
+.ch{display:none}
+.ch.on{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,5vw,72px);align-items:start;animation:rise .45s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.ch h2{font-family:"EB Garamond",Georgia,serif;font-weight:500;font-size:clamp(32px,3.6vw,48px);line-height:1.06;letter-spacing:-.01em;text-wrap:balance}
+.ch h2 em{display:block;color:var(--gold);font-weight:400}
+.lede{font-size:17px;line-height:1.6;color:var(--char);margin-top:18px;max-width:34em}
+.side{display:flex;flex-direction:column;gap:22px}
+.panel{border:1px solid var(--line);border-radius:18px;padding:clamp(18px,2.4vw,28px);background:#fff}
+.lbl{font-size:13px;color:var(--mute)}
+.big{font-family:"EB Garamond",Georgia,serif;font-size:clamp(40px,5vw,64px);line-height:1;letter-spacing:-.02em}
+.gold{color:var(--gold)}
+.note{font-size:13px;line-height:1.5;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:10px 16px;font-size:14px;min-height:44px}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+@media(max-width:860px){.ch.on{grid-template-columns:1fr}}
+</style>
+<main class="stage" id="stage">
+
+<!-- 1 Welcome -->
+<section class="ch" id="welcome" data-name="Welcome">
+<div class="side">
+<h2>Keep more of what you earn.<em>Do more of what you love.</em></h2>
+<p class="lede">We help clients make sense of a complicated financial world so they can reach their important goals, now and in the future.</p>
+<div class="fields">
+<label class="fld"><span class="lbl">Prepared for</span><input id="client" value="Jordan Ellis" autocomplete="off"></label>
+<label class="fld"><span class="lbl">Your advisor</span><input id="advisor" value="Chris Hedum" autocomplete="off"></label>
+</div>
+<div><button class="go" data-next>Begin</button></div>
+</div>
+<div class="cover">
+<div class="coverrow"><span class="serif cw">Protect</span><span class="lbl">Insurance and estate planning.</span></div>
+<div class="coverrow mid"><span class="serif cw">Grow</span><span class="lbl">Investment management and long-term wealth strategy.</span></div>
+<div class="coverrow"><span class="serif cw">Keep</span><span class="lbl">Tax strategy, equity compensation and RSUs.</span></div>
+<p class="serif coverq">A portfolio is a collection of investments.<br><i class="gold">A financial plan is a framework for making great decisions.</i></p>
+</div>
+</section>
+<style>
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:6px}
+.fld{display:flex;flex-direction:column;gap:6px}
+.fld input{font:16px Inter,sans-serif;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:46px;background:#fff}
+.go{border:0;background:var(--ink);color:#fff;border-radius:99px;padding:14px 30px;font-size:15px;font-weight:600;min-height:48px}
+.go:hover{background:#163563}
+.cover{border-left:1px solid var(--rule);padding-left:clamp(20px,4vw,56px);display:flex;flex-direction:column}
+.coverrow{display:flex;align-items:baseline;gap:22px;padding:22px 0;border-bottom:1px solid var(--rule)}
+.coverrow.mid .cw{color:var(--gold)}
+.cw{font-size:clamp(44px,6vw,80px);line-height:1;width:3.4em;flex-shrink:0}
+.coverq{font-size:22px;line-height:1.35;margin-top:28px}
+@media(max-width:860px){.cover{border-left:0;padding-left:0}.fields{grid-template-columns:1fr}}
+</style>
+
+<!-- 2 Clarity -->
+<section class="ch" id="clarity" data-name="Clarity">
+<div class="side">
+<h2>They want clarity.</h2>
+<p class="lede">Most successful people don’t need more information. They rarely need more products.</p>
+<p class="note">Ask the client which question matters most today. It comes back at the end.</p>
+</div>
+<div class="qs" id="qs"></div>
+</section>
+<style>
+.qs{display:flex;flex-direction:column;gap:12px}
+.q{display:flex;align-items:center;gap:20px;text-align:left;border:1px solid var(--line);background:#fff;border-radius:18px;padding:24px 26px;min-height:88px;transition:border-color .2s,background .2s}
+.q .serif{font-size:clamp(24px,2.6vw,32px);line-height:1.15;font-style:italic;flex:1}
+.q .tick{width:26px;height:26px;border-radius:50%;border:1.5px solid var(--line);flex-shrink:0}
+.q[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:#fff}
+.q[aria-pressed=true] .tick{border-color:var(--gold);background:var(--gold);box-shadow:inset 0 0 0 5px var(--ink)}
+</style>
+
+<!-- 3 Your picture -->
+<section class="ch" id="picture" data-name="Your picture">
+<div class="side">
+<h2>Where you are now.</h2>
+<p class="lede" style="margin-top:10px">Wherever you are today is where we start. Move each figure with the client.</p>
+<div id="sliders" class="sliders"></div>
+<p class="note">Sample client figures. Reset any time.</p>
+</div>
+<div class="side">
+<div class="panel">
+<span class="lbl">Invested net worth</span>
+<div class="big num" id="nw"></div>
+<div class="stackbar" id="nwbar"></div>
+<div class="legend" id="nwleg"></div>
+</div>
+<div class="duo">
+<div class="panel"><span class="lbl">In one company</span><div class="big num gold" id="pct"></div></div>
+<div class="panel"><span class="lbl">Taxed again when used</span><div class="big num" id="taxlater"></div></div>
+</div>
+<div class="panel"><span class="lbl">Federal tax bracket</span><div class="chips" id="brk" style="margin-top:10px"></div></div>
+<button class="ghost" id="reset">Reset to sample</button>
+</div>
+</section>
+<style>
+.sliders{display:flex;flex-direction:column;gap:6px}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:baseline}
+.sl b{font-weight:600;font-size:16px}
+.sl input{grid-column:1/-1;width:100%;-webkit-appearance:none;appearance:none;height:24px;background:transparent}
+.sl input::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(var(--ink),var(--ink)) 0/var(--p,50%) 100% no-repeat,var(--rule)}
+.sl input::-moz-range-track{height:4px;border-radius:4px;background:var(--rule)}
+.sl input::-moz-range-progress{height:4px;border-radius:4px;background:var(--ink)}
+.sl input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid var(--ink);margin-top:-9px}
+.sl input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid var(--ink)}
+.stackbar{display:flex;height:56px;border-radius:10px;overflow:hidden;margin:18px 0 12px;gap:3px}
+.stackbar div{transition:width .35s ease}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:-1px}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.ghost{align-self:flex-start;border:1px solid var(--line);background:#fff;border-radius:99px;padding:10px 18px;font-size:14px;min-height:44px}
+</style>
+
+<!-- 4 Portfolio or plan -->
+<section class="ch" id="plan" data-name="Portfolio or plan">
+<div class="side">
+<h2>A portfolio is a collection of investments.<em>A plan covers the whole picture.</em></h2>
+<p class="lede">Many people at public tech companies have an investment person, or manage it themselves. Tap each area the client has a clear plan for today.</p>
+</div>
+<div class="covwrap">
+<div class="ring"><svg viewBox="0 0 120 120" id="ring" role="img" aria-label="Planning areas covered"></svg><div class="ringtxt"><span class="big num" id="covn"></span><span class="lbl">of 8 covered</span></div></div>
+<div class="covlist" id="covlist"></div>
+</div>
+</section>
+<style>
+.covwrap{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:28px;align-items:center}
+.ring{position:relative;aspect-ratio:1}
+.ring svg{width:100%;height:100%}
+.ringtxt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.covlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cv{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px 14px;min-height:64px}
+.cv span{font-size:15px;font-weight:600}
+.cv small{font-size:12px;color:var(--mute);letter-spacing:.04em}
+.cv[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.cv[aria-pressed=true] small{color:#C9D0DA}
+@media(max-width:600px){.covwrap{grid-template-columns:1fr}.ring{max-width:200px;margin:0 auto}}
+</style>
+
+<!-- 5 Three ingredients -->
+<section class="ch" id="ingredients" data-name="Time, returns, taxes">
+<div class="side">
+<h2>Three main ingredients to wealth.</h2>
+<div class="ingr">
+<div><b class="serif">Time</b><p>You can control it. There is no substitute for the time value of money.</p></div>
+<div><b class="serif">Returns</b><p>Can be an unknown without properly managed capital allocation.</p></div>
+<div class="t"><b class="serif">Taxes</b><p>Can reduce returns on investment portfolios.</p></div>
+</div>
+<div id="retsl" class="sliders"></div>
+</div>
+<div class="side">
+<div class="panel">
+<div class="gaphead"><div><span class="lbl">Lost to taxes by age <span id="ra1"></span></span><div class="big num gold" id="gap"></div></div><div class="gapsub"><span class="lbl">Before taxes</span><b class="num" id="fvpre"></b><span class="lbl">After taxes</span><b class="num" id="fvpost"></b></div></div>
+<div class="fig" id="growfig"><svg id="grow" role="img" aria-label="Growth before and after taxes"></svg></div>
+<div class="legend"><span><i style="background:var(--sil)"></i>Before taxes</span><span><i style="background:var(--ink)"></i>What you keep after taxes</span></div>
+<div class="keep" id="keep"></div>
+</div>
+<p class="note">Hypothetical. Brokerage, 401(k) and Roth IRA balances plus monthly savings to brokerage; company stock not included. All grow at 10.2% before taxes. Brokerage grows at 8.2% after taxes paid along the way. 401(k) withdrawals taxed at the current federal bracket; Roth IRA withdrawals tax-free*. Morningstar long-run stock returns. Past performance is no guarantee of future results. © Morningstar 2020. *Subject to applicable IRS rules.</p>
+</div>
+</section>
+<style>
+.ingr{display:flex;flex-direction:column;border-top:1px solid var(--rule)}
+.ingr div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:16px;padding:14px 0;border-bottom:1px solid var(--rule);align-items:baseline}
+.ingr b{font-size:28px;font-weight:500}
+.ingr p{font-size:15px;color:var(--char)}
+.ingr .t b{color:var(--gold)}
+.gaphead{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:flex-end}
+.gapsub{display:grid;grid-template-columns:auto auto;gap:2px 14px;align-items:baseline}
+.gapsub b{font-size:17px;text-align:right}
+.fig{position:relative;min-height:280px;margin:14px 0 10px}
+.keep{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr));margin-top:16px;font-size:14px}
+.keep>div{padding:9px 6px;border-bottom:1px solid var(--rule);text-align:right}
+.keep>div:nth-child(4n+1){text-align:left}
+.keep .h{font-size:12px;color:var(--mute);border-bottom:1px solid var(--ink)}
+.keep .t{font-weight:700;border-bottom:0}
+.keep .g{color:var(--gold);font-weight:600}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig svg text{font-family:Inter,sans-serif;font-size:13px;fill:var(--mute);paint-order:stroke;stroke:#fff;stroke-width:4px}
+</style>
+
+<!-- 6 Three taxes -->
+<section class="ch" id="taxes" data-name="Taxed three times">
+<div class="side">
+<h2>One dollar can be taxed three times.<em>Planning aims to remove two.</em></h2>
+<div class="gates" id="gates"></div>
+</div>
+<div class="side">
+<div class="panel">
+<div class="gaphead"><div><span class="lbl">RSU tax due in April, each year</span><div class="big num gold" id="due"></div></div><div class="chips" id="brk2"></div></div>
+<div class="wbars" id="wbars"></div>
+<p class="note" id="duenote"></p>
+</div>
+<p class="note">When RSUs vest, employers usually withhold federal tax at a flat 22% on the first $1 million of supplemental wages each year, and 37% above that. Federal income tax only; state tax and FICA not shown. Assumes the full vest is taxed at the bracket chosen. Northwestern Mutual and its financial representatives do not give legal or tax advice.</p>
+</div>
+</section>
+<style>
+.gates{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.gate{display:grid;grid-template-columns:44px minmax(0,1fr);gap:16px;align-items:center;text-align:left;border:1px solid var(--line);background:#fff;border-radius:16px;padding:14px 16px;min-height:72px}
+.gate .dot{width:44px;height:44px;border-radius:50%;border:2px solid var(--gold);display:flex;align-items:center;justify-content:center;font-family:"EB Garamond",serif;font-size:20px;color:var(--gold)}
+.gate b{font-family:"EB Garamond",serif;font-size:24px;font-weight:500;display:block;line-height:1.1}
+.gate span{font-size:14px;color:var(--char)}
+.gate[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.gate[aria-pressed=true] .dot{background:var(--gold);color:#fff}
+.wbars{display:flex;flex-direction:column;gap:14px;margin:22px 0 14px}
+.wb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px}
+.wb .lbl{font-size:14px}
+.wb b{font-size:16px;text-align:right}
+.wb .tr{grid-column:1/-1;height:22px;background:var(--tint);border-radius:6px;overflow:hidden}
+.wb .tr div{height:100%;border-radius:6px;transition:width .35s ease}
+</style>
+
+<!-- 7 One company -->
+<section class="ch" id="concentration" data-name="One company">
+<div class="side">
+<h2>How much rides on one stock?</h2>
+<p class="lede">RSUs build wealth fast, and they build it in one place. Move the drop to see what a fall in the company’s share price does to the whole picture.</p>
+<div id="dropsl" class="sliders"></div>
+</div>
+<div class="side">
+<div class="panel">
+<div class="gaphead"><div><span class="lbl">Net worth change</span><div class="big num gold" id="loss"></div></div><div class="gapsub"><span class="lbl">Today</span><b class="num" id="nw0"></b><span class="lbl">After the drop</span><b class="num" id="nw1"></b></div></div>
+<div class="towers" id="towers"></div>
+</div>
+<p class="note">Hypothetical. Uses the balances set on Your picture; brokerage, 401(k) and Roth IRA held level.</p>
+</div>
+</section>
+<style>
+.towers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;height:300px;margin-top:20px;align-items:end;padding:0 8%}
+.tower{display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:3px;position:relative}
+.tower div{border-radius:6px;transition:height .35s ease}
+.tower span{position:absolute;bottom:-26px;left:0;right:0;text-align:center;font-size:13px;color:var(--mute)}
+.lossblk{background:repeating-linear-gradient(135deg,#fff 0 6px,rgba(176,138,46,.35) 6px 8px);border:1.5px dashed var(--gold)}
+</style>
+
+<!-- 8 Vehicles -->
+<section class="ch" id="vehicles" data-name="The vehicles">
+<div class="side">
+<h2>Where the money sits decides how it is taxed.</h2>
+<p class="lede">Each account type is taxed at different moments. Tap an account to see where taxes land.</p>
+<div class="vsel" id="vsel"></div>
+</div>
+<div class="side">
+<div class="panel">
+<div class="vgrid" id="vgrid"></div>
+<div class="legend" style="margin-top:16px"><span><i style="background:var(--gold)"></i>Taxed</span><span><i style="border:2px solid var(--ink);background:#fff"></i>Tax-free</span><span><i style="border:2px dashed var(--sil);background:#fff"></i>Tax-deferred</span></div>
+</div>
+<p class="note">*Tax treatment is subject to applicable IRS rules, account qualifications, policy structure, and distribution requirements. PLI is permanent life insurance.</p>
+</div>
+</section>
+<style>
+.vsel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.vsel button{border:1px solid var(--line);background:#fff;border-radius:14px;padding:14px;font-family:"EB Garamond",serif;font-size:22px;min-height:56px}
+.vsel button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.vgrid{display:grid;grid-template-columns:minmax(0,1.2fr) repeat(3,minmax(0,1fr)) minmax(0,1.3fr);align-items:center}
+.vgrid>div{padding:14px 6px;border-bottom:1px solid var(--rule);transition:background .2s,opacity .2s}
+.vgrid .h{font-size:12px;color:var(--mute);text-align:center;border-bottom:1px solid var(--ink)}
+.vgrid .h:first-child{text-align:left}
+.vgrid .n{font-family:"EB Garamond",serif;font-size:21px}
+.vgrid .c{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;color:var(--mute);text-align:center}
+.vgrid .l{font-size:13px;font-weight:600;text-align:right}
+.vgrid .dim{opacity:.35}
+.vgrid .sel{background:var(--tint)}
+.d{width:24px;height:24px;border-radius:50%;display:inline-block}
+.d.tx{background:var(--gold)}.d.fr{border:2px solid var(--ink)}.d.df{border:2px dashed var(--sil)}
+@media(max-width:600px){.vgrid .c span{display:none}.vgrid .l{font-size:11px}}
+</style>
+
+<!-- 9 Choices -->
+<section class="ch" id="choices" data-name="Choices">
+<div class="side">
+<h2>Having choices and flexibility really matters.</h2>
+<p class="lede">Income can come from many places. In a down market, the plan pauses withdrawals from investments and draws from insurance cash value instead, so investments can recover untouched.</p>
+<div class="chips" id="mkt"></div>
+</div>
+<div class="side">
+<div class="panel route">
+<div class="rcol"><span class="lbl">Sources</span><div id="srcs" class="srcs"></div></div>
+<div class="rarrow" aria-hidden="true">→</div>
+<div class="rcol"><span class="lbl">Uses</span><div class="uses"><span>Retirement income</span><span>Education</span><span>Legacy</span></div><p class="serif rsay" id="rsay"></p></div>
+</div>
+<p class="note">The primary purpose of permanent life insurance is to provide a death benefit. Using cash values to supplement retirement income will reduce benefits and may affect other aspects of your plan. The graphic is hypothetical and illustrates the concept of asset diversification.</p>
+</div>
+</section>
+<style>
+.route{display:grid;grid-template-columns:minmax(0,1.4fr) 40px minmax(0,1fr);gap:16px;align-items:start}
+.rcol{display:flex;flex-direction:column;gap:12px}
+.srcs{display:flex;flex-wrap:wrap;gap:8px}
+.src{border:1px solid var(--line);border-radius:99px;padding:8px 13px;font-size:13.5px;transition:all .3s}
+.src.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.src.cv{background:var(--gold);border-color:var(--gold);color:#fff}
+.src.off{opacity:.4;text-decoration:line-through}
+.rarrow{font-size:28px;color:var(--gold);align-self:center;text-align:center}
+.uses{display:flex;flex-direction:column;gap:8px}
+.uses span{background:var(--ink);color:#fff;border-radius:12px;padding:12px 14px;font-size:14px;font-weight:600}
+.rsay{font-size:20px;line-height:1.3;font-style:italic;color:var(--gold);margin-top:6px}
+@media(max-width:600px){.route{grid-template-columns:1fr}.rarrow{transform:rotate(90deg)}}
+</style>
+
+<!-- 10 Next step -->
+<section class="ch" id="next" data-name="Next step">
+<div class="side">
+<h2>We don’t start with solutions.<em>We start with you.</em></h2>
+<div class="proc" id="proc"></div>
+<div class="who">
+<div><span class="lbl">The team</span><b class="serif num">50 advisors</b><span class="note">20,000+ clients across Oregon and SW Washington.</span></div>
+<div><span class="lbl">The company</span><b class="serif num">Since 1857</b><div class="rates"><span>A++<small>A.M. Best</small></span><span>AAA<small>Fitch</small></span><span>Aa1<small>Moody’s</small></span><span>AA+<small>S&amp;P</small></span></div></div>
+</div>
+</div>
+<div class="side">
+<div class="panel summ">
+<span class="lbl">Prepared for <b id="cname" style="color:var(--ink)"></b></span>
+<p class="serif sumq" id="sumq"></p>
+<div class="srows" id="srows"></div>
+<div class="nextbox">
+<span class="lbl">Next meeting · Analyze</span>
+<p style="font-size:15px">Our team dives into the data and builds the financial plan.</p>
+<div class="nrow"><label class="fld" style="flex:1"><span class="lbl">Date</span><input type="date" id="ndate"></label><label class="fld" style="flex:1"><span class="lbl">Time</span><input type="time" id="ntime" value="16:00"></label></div>
+<button class="go" id="book">Set the planning meeting</button>
+<p class="serif booked" id="booked" hidden></p>
+</div>
+</div>
+<p class="note">Northwestern Mutual and its financial representatives do not give legal or tax advice. Ratings are for The Northwestern Mutual Life Insurance Company: A.M. Best A++ (highest), Fitch AAA (highest), Moody’s Aa1 (second highest), S&amp;P AA+ (second highest). Third-party ratings are subject to change. All figures in this demo are hypothetical.</p>
+</div>
+</section>
+<style>
+.proc{position:relative;display:flex;flex-direction:column;gap:0;margin-top:8px}
+.st{display:grid;grid-template-columns:40px minmax(0,1fr);gap:16px;text-align:left;background:none;border:0;padding:10px 0;align-items:start}
+.st .o{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--ink);background:#fff;position:relative;z-index:1;transition:all .3s}
+.st b{font-size:17px;display:block}
+.st span{font-size:14px;color:var(--char)}
+.st[aria-pressed=true] .o{background:var(--ink);box-shadow:inset 0 0 0 6px var(--ink),inset 0 0 0 14px var(--gold)}
+.proc::before{content:"";position:absolute;left:19.5px;top:30px;bottom:30px;width:1.5px;background:var(--ink)}
+.who{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;border-top:1px solid var(--rule);padding-top:18px}
+.who>div{display:flex;flex-direction:column;gap:4px}
+.who b{font-size:30px;font-weight:500;line-height:1.1}
+.rates{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}
+.rates span{background:var(--ink);color:#fff;border-radius:8px;padding:6px 0;width:44px;text-align:center;font-family:"EB Garamond",serif;font-size:17px;line-height:1.1}
+.rates small{display:block;font-family:Inter,sans-serif;font-size:8.5px;color:#C9D0DA}
+.summ{display:flex;flex-direction:column;gap:16px}
+.sumq{font-size:26px;line-height:1.2;font-style:italic}
+.srows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:14px;overflow:hidden}
+.srows div{background:#fff;padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.srows b{font-family:"EB Garamond",serif;font-size:30px;font-weight:500;line-height:1.1}
+.nextbox{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--rule);padding-top:16px}
+.nrow{display:flex;gap:12px;flex-wrap:wrap}
+.booked{font-size:20px;color:var(--gold)}
+@media(max-width:600px){.who{grid-template-columns:1fr}}
+</style>
+
+</main>
+
+<style>
+.foot{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.96);border-top:1px solid var(--rule);z-index:5}
+.footin{max-width:1320px;margin:0 auto;padding:10px max(3vw,16px);display:flex;align-items:center;gap:16px}
+.prog{flex:1;height:3px;background:var(--rule);border-radius:3px;overflow:hidden}
+.prog div{height:100%;background:var(--gold);transition:width .4s ease}
+.nav{border:1px solid var(--line);background:#fff;border-radius:99px;padding:10px 20px;min-height:44px;font-size:14px;font-weight:600}
+.nav.p{background:var(--ink);border-color:var(--ink);color:#fff}
+.nav:disabled{opacity:.35;cursor:default}
+.kbd{font-size:12px;color:var(--mute);white-space:nowrap}
+@media(max-width:600px){.kbd{display:none}}
+</style>
+<footer class="foot"><div class="footin">
+<button class="nav" id="prev">Back</button>
+<div class="prog"><div id="prog"></div></div>
+<span class="kbd">← → to move</span>
+<button class="nav p" id="nextb">Next</button>
+</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const SAMPLE={age:38,retire:60,salary:240000,vest:180000,held:420000,inv:350000,k401:280000,roth:60000,save:3000,br:.35,drop:30};
+const S=Object.assign({},SAMPLE,{q:-1,cover:{inv:true},mkt:'down',veh:'PLI',gate:0,step:1});
+const money=v=>{const a=Math.abs(v),s=v<0?'−':'';if(a>=1e6)return s+'$'+(a/1e6).toFixed(a>=1e7?1:2)+'M';if(a>=1e4)return s+'$'+Math.round(a/1e3)+'K';return s+'$'+Math.round(a).toLocaleString('en-US')};
+const full=v=>'$'+Math.round(v).toLocaleString('en-US');
+
+/* steps */
+const secs=[...document.querySelectorAll('.ch')];
+const ids=secs.map(s=>s.id);
+let cur=0,seen=0;
+$('rail').innerHTML=secs.map((s,i)=>`<button data-i="${i}">${s.dataset.name}</button>`).join('');
+const go=i=>{cur=Math.max(0,Math.min(secs.length-1,i));seen=Math.max(seen,cur);secs.forEach((s,k)=>s.classList.toggle('on',k===cur));
+ [...$('rail').children].forEach((b,k)=>{b.classList.toggle('on',k===cur);b.classList.toggle('done',k<=seen);if(k===cur)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')});
+ {const r=$('rail'),b=r.children[cur];r.scrollLeft=b.offsetLeft-(r.clientWidth-b.offsetWidth)/2}
+ $('count').textContent=(cur+1)+' / '+secs.length;$('prog').style.width=((cur+1)/secs.length*100)+'%';
+ $('prev').disabled=cur===0;$('nextb').textContent=cur===secs.length-1?'Start over':'Next';
+ if(location.hash!=='#'+ids[cur])history.replaceState(null,'','#'+ids[cur]);
+ window.scrollTo({top:0});render();};
+$('rail').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(+b.dataset.i)});
+$('prev').onclick=()=>go(cur-1);
+$('nextb').onclick=()=>go(cur===secs.length-1?0:cur+1);
+document.querySelectorAll('[data-next]').forEach(b=>b.onclick=()=>go(cur+1));
+document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1)});
+window.addEventListener('hashchange',()=>{const i=ids.indexOf(location.hash.slice(1));if(i>=0&&i!==cur)go(i)});
+
+/* sliders */
+const SL={
+ age:['Age',25,60,1,v=>v],
+ salary:['Base salary',100000,600000,10000,full],
+ vest:['RSUs vesting each year',0,1500000,10000,full],
+ held:['Company stock still held',0,3000000,10000,full],
+ inv:['Brokerage investments',0,5000000,10000,full],
+ k401:['401(k) balance',0,3000000,10000,full],
+ roth:['Roth IRA balance',0,1000000,5000,full],
+ save:['Saved each month',0,20000,250,full],
+ retire:['Financial independence at age',45,70,1,v=>v],
+ drop:['Company share price falls',0,70,5,v=>v+'%']};
+const mk=(host,keys)=>{$(host).innerHTML=keys.map(k=>{const[l,mn,mx,st]=SL[k];return`<label class="sl"><span>${l}</span><b class="num" id="v_${k}_${host}"></b><input type="range" id="r_${k}_${host}" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${S[k]}"></label>`}).join('');
+ $(host).addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;S[k]=+e.target.value;if(k==='age'&&S.retire<=S.age)S.retire=S.age+1;render()})};
+mk('sliders',['age','salary','vest','held','inv','k401','roth','save']);mk('retsl',['retire']);mk('dropsl',['drop']);
+const syncSl=()=>document.querySelectorAll('.sl input').forEach(r=>{const k=r.dataset.k;if(+r.value!==S[k])r.value=S[k];const[,mn,mx,,f]=SL[k];r.style.setProperty('--p',((S[k]-mn)/(mx-mn)*100)+'%');$('v_'+k+'_'+r.closest('.sliders').id).textContent=f(S[k])});
+const BR=[.24,.32,.35,.37];
+const brk=h=>{$(h).innerHTML=BR.map(b=>`<button class="chip" data-b="${b}">${Math.round(b*100)}%</button>`).join('');$(h).onclick=e=>{const b=e.target.closest('[data-b]');if(b){S.br=+b.dataset.b;render()}}};
+brk('brk');brk('brk2');
+$('reset').onclick=()=>{Object.assign(S,SAMPLE);render()};
+
+/* clarity */
+const Q=['Am I making smart decisions?','Am I missing anything important?','Am I on the right path?'];
+$('qs').innerHTML=Q.map((q,i)=>`<button class="q" data-q="${i}"><span class="serif">${q}</span><span class="tick"></span></button>`).join('');
+$('qs').onclick=e=>{const b=e.target.closest('[data-q]');if(b){S.q=S.q===+b.dataset.q?-1:+b.dataset.q;render()}};
+
+/* coverage */
+const COV=[['inv','Investments','Grow'],['rsu','Equity compensation and RSUs','Keep'],['tax','Tax strategy','Keep'],['ret','Retirement income','Grow'],['ins','Insurance','Protect'],['est','Estate planning','Protect'],['cash','Cash reserve','Protect'],['edu','Education','Grow']];
+$('covlist').innerHTML=COV.map(([k,n,t])=>`<button class="cv" data-c="${k}"><small>${t.toUpperCase()}</small><span>${n}</span></button>`).join('');
+$('covlist').onclick=e=>{const b=e.target.closest('[data-c]');if(b){S.cover[b.dataset.c]=!S.cover[b.dataset.c];render()}};
+
+/* gates */
+const G=[['In','When you earn it.','RSUs are taxed as income the day they vest.'],['Growth','When it grows.','Gains and dividends in a taxable account are taxed along the way.'],['Out','When you use it.','Withdrawals from pre-tax accounts are taxed as income.']];
+$('gates').innerHTML=G.map(([a,b],i)=>`<button class="gate" data-g="${i}"><span class="dot">${i+1}</span><span><b>${a}</b><span>${b}</span></span></button>`).join('');
+$('gates').onclick=e=>{const b=e.target.closest('[data-g]');if(b){S.gate=+b.dataset.g;render()}};
+
+/* vehicles */
+const V=[['401(k)',['df','Tax-free'],['df','Tax-deferred'],['tx','Taxed'],'No (59½)'],['Roth IRA',['tx','Taxed'],['fr','Tax-free*'],['fr','Tax-free*'],'No (59½)'],['Brokerage',['tx','Taxed'],['tx','Taxed'],['tx','Taxed'],'Yes (10-year vest)'],['PLI',['tx','Taxed'],['fr','Tax-free*'],['fr','Tax-free*'],'Yes (15-year vest)']];
+V[0][1]=['fr','Tax-free'];
+$('vsel').innerHTML=V.map(v=>`<button data-v="${v[0]}">${v[0]}</button>`).join('');
+$('vsel').onclick=e=>{const b=e.target.closest('[data-v]');if(b){S.veh=b.dataset.v;render()}};
+
+/* market */
+$('mkt').innerHTML=[['up','Market up'],['down','Market down']].map(([k,n])=>`<button class="chip" data-m="${k}">${n}</button>`).join('');
+$('mkt').onclick=e=>{const b=e.target.closest('[data-m]');if(b){S.mkt=b.dataset.m;render()}};
+const SRC=[['Investments','eq'],['401(k) / IRA','eq'],['Concentrated assets','eq'],['Roth',''],['PLI cash value','cv'],['Cash reserve','cv'],['Social Security',''],['Pension',''],['Rental income',''],['Income annuities',''],['529','']];
+
+/* process */
+const P=[['Understand','What’s most important, what you’re trying to accomplish, and what’s in front of you.'],['Analyze','Our team dives into the data and builds your financial plan.'],['Recommend','We walk through the plan and the strategy together.'],['Decide','You choose what to put in place, now or down the road.']];
+let ps=0;
+$('proc').innerHTML=P.map(([a,b],i)=>`<button class="st" data-p="${i}"><span class="o"></span><span><b>${a}</b><span>${b}</span></span></button>`).join('');
+$('proc').onclick=e=>{const b=e.target.closest('[data-p]');if(b){ps=+b.dataset.p;render()}};
+$('book').onclick=()=>{const d=$('ndate').value,t=$('ntime').value;const nm=$('client').value.trim()||'the client';
+ let when='';if(d){const[y,m,dd]=d.split('-').map(Number);when=new Date(y,m-1,dd).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}
+ if(t){const[h,mi]=t.split(':').map(Number);when+=(when?' at ':'')+((h%12)||12)+(mi?':'+String(mi).padStart(2,'0'):'')+(h<12?' am':' pm')}
+ $('booked').hidden=false;$('booked').textContent=when?`Planning meeting with ${nm}: ${when}.`:'Choose a date for the planning meeting.'};
+{const n=new Date();n.setDate(n.getDate()+7);$('ndate').value=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0')}
+
+/* math */
+const fv=(p,m,r,n)=>{let v=p;for(let i=0;i<n;i++)v=v*(1+r)+m*12;return v};
+const series=(p,m,r,n)=>{const a=[p];let v=p;for(let i=0;i<n;i++){v=v*(1+r)+m*12;a.push(v)}return a};
+const BK=()=>[['held','Company stock','var(--gold)'],['inv','Brokerage','var(--ink)'],['k401','401(k)','var(--sil)'],['roth','Roth IRA','#CDD2D9']];
+const proj=n=>{const g=Math.pow(1.102,n);const brk=fv(S.inv,S.save,.082,n),brkPre=fv(S.inv,S.save,.102,n),k=S.k401*g,r=S.roth*g;return{pre:brkPre+k+r,post:brk+k*(1-S.br)+r,rows:[['Brokerage',brkPre,brk],['401(k)',k,k*(1-S.br)],['Roth IRA',r,r]]}};
+const taxDue=()=>{const v=S.vest,a=Math.min(v,1e6),b=Math.max(0,v-1e6);const withheld=a*.22+b*.37,owed=v*S.br;return{withheld,owed,due:Math.max(0,owed-withheld)}};
+
+/* growth chart */
+const gs=$('grow');
+const drawGrow=()=>{const W=gs.clientWidth,H=gs.clientHeight;if(!W||!H)return;const n=Math.max(1,S.retire-S.age);
+ const pre=[],post=[];for(let i=0;i<=n;i++){const p=proj(i);pre.push(p.pre);post.push(p.post)}const mx=pre[n]*1.08||1;
+ const L=8,R=W<520?70:92,T=14,B=26,iw=W-L-R,ih=H-T-B;const x=i=>L+i/n*iw,y=v=>T+ih-v/mx*ih;
+ const path=a=>a.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join('');
+ const area=a=>path(a)+`L${x(n)} ${T+ih}L${x(0)} ${T+ih}Z`;
+ const band=path(pre)+post.slice().reverse().map((v,j)=>'L'+x(n-j).toFixed(1)+' '+y(v).toFixed(1)).join('')+'Z';
+ const step=n>20?(W<520?10:5):n>10?(W<520?5:2):1;let ticks='';for(let i=0;i<=n;i+=step)ticks+=`<text x="${x(i)}" y="${H-6}" text-anchor="middle">${S.age+i}</text>`;
+ const grid=[.25,.5,.75,1].map(f=>`<line x1="${L}" x2="${L+iw}" y1="${y(mx*f/1.08)}" y2="${y(mx*f/1.08)}" stroke="#E7EAEE"/>`).join('');
+ gs.innerHTML=`${grid}<path d="${area(post)}" fill="#0B2340"/><path d="${band}" fill="rgba(176,138,46,.28)"/><path d="${path(pre)}" fill="none" stroke="#8E96A1" stroke-width="2"/><path d="${path(post)}" fill="none" stroke="#0B2340" stroke-width="2"/><line x1="${L}" x2="${L+iw}" y1="${T+ih}" y2="${T+ih}" stroke="#C3C8CF"/>${ticks}
+ <text x="${x(n)+8}" y="${y(pre[n])+4}" style="fill:#5B6470;font-weight:600">${money(pre[n])}</text><text x="${x(n)+8}" y="${Math.max(y(post[n])+4,y(pre[n])+22)}" style="fill:#0B2340;font-weight:600">${money(post[n])}</text>`};
+const ro=new ResizeObserver(drawGrow);ro.observe(gs);
+
+/* render */
+function render(){
+ syncSl();
+ document.querySelectorAll('[data-b]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.b===S.br));
+ const nw=S.held+S.inv+S.k401+S.roth,pc=nw?S.held/nw:0;
+ $('nw').textContent=money(nw);$('pct').textContent=Math.round(pc*100)+'%';$('taxlater').textContent=money(S.k401);
+ $('nwbar').innerHTML=nw?BK().map(([k,,c])=>`<div style="width:${S[k]/nw*100}%;background:${c}"></div>`).join(''):'<div style="width:100%;background:var(--rule)"></div>';
+ $('nwleg').innerHTML=BK().map(([k,l,c])=>`<span><i style="background:${c}"></i>${l} <b class="num" style="color:var(--ink);font-weight:600">${money(S[k])}</b></span>`).join('');
+ document.querySelectorAll('.q').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.q===S.q));
+ let c=0;document.querySelectorAll('.cv').forEach(b=>{const on=!!S.cover[b.dataset.c];c+=on;b.setAttribute('aria-pressed',on)});
+ $('covn').textContent=c;const C=2*Math.PI*50;
+ $('ring').innerHTML=`<circle cx="60" cy="60" r="50" fill="none" stroke="#EEF0F3" stroke-width="12"/><circle cx="60" cy="60" r="50" fill="none" stroke="#B08A2E" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C*c/8} ${C}" transform="rotate(-90 60 60)" style="transition:stroke-dasharray .4s"/>`;
+ const n=Math.max(1,S.retire-S.age),P=proj(n),a=P.pre,b=P.post;
+ $('keep').innerHTML=['Account','Before taxes','Taxes','You keep'].map(x=>`<div class="h">${x}</div>`).join('')+P.rows.map(([l,x,y])=>`<div>${l}</div><div class="num">${money(x)}</div><div class="num g">${x-y>0?'−'+money(x-y):'$0'}</div><div class="num">${money(y)}</div>`).join('')+`<div class="t">Total</div><div class="num t">${money(a)}</div><div class="num t g">−${money(a-b)}</div><div class="num t">${money(b)}</div>`;
+ $('gap').textContent=money(a-b);$('fvpre').textContent=money(a);$('fvpost').textContent=money(b);$('ra1').textContent=S.retire;drawGrow();
+ const t=taxDue(),mx=Math.max(t.owed,1);
+ $('due').textContent=full(t.due);
+ $('wbars').innerHTML=[['Withheld when RSUs vest',t.withheld,'var(--sil)'],['Owed at a '+Math.round(S.br*100)+'% bracket',t.owed,'var(--ink)'],['Gap due at tax time',t.due,'var(--gold)']].map(([l,v,col])=>`<div class="wb"><span class="lbl">${l}</span><b class="num">${full(v)}</b><div class="tr"><div style="width:${v/mx*100}%;background:${col}"></div></div></div>`).join('');
+ $('duenote').textContent=S.vest?`On ${full(S.vest)} of RSUs a year. ${G[S.gate][2]}`:G[S.gate][2];
+ document.querySelectorAll('.gate').forEach(g=>g.setAttribute('aria-pressed',+g.dataset.g===S.gate));
+ const lost=S.held*S.drop/100;$('loss').textContent=lost?'−'+money(lost):'$0';$('nw0').textContent=money(nw);$('nw1').textContent=money(nw-lost);
+ const h=v=>(nw?v/nw*100:0)+'%';
+ const rest=BK().slice(1).map(([k,,c])=>`<div style="height:${h(S[k])};background:${c}"></div>`).join('');
+ $('towers').innerHTML=`<div class="tower"><div style="height:${h(S.held)};background:var(--gold)"></div>${rest}<span>Today</span></div><div class="tower"><div class="lossblk" style="height:${h(lost)}"></div><div style="height:${h(S.held-lost)};background:var(--gold)"></div>${rest}<span>After a ${S.drop}% drop</span></div>`;
+ $('vgrid').innerHTML=['Account','Tax in','Tax growth','Tax out','Liquidity'].map(x=>`<div class="h">${x}</div>`).join('')+V.map(v=>{const s=v[0]===S.veh?'sel':'dim';return`<div class="n ${s}">${v[0]}</div>`+[v[1],v[2],v[3]].map(([k,l])=>`<div class="c ${s}"><i class="d ${k}"></i><span>${l}</span></div>`).join('')+`<div class="l ${s}">${v[4]}</div>`}).join('');
+ document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.veh));
+ document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mkt));
+ $('srcs').innerHTML=SRC.map(([n,k])=>{let cl='src';if(S.mkt==='up'){if(k==='eq')cl+=' on'}else{if(k==='eq')cl+=' off';if(k==='cv')cl+=' cv'}return`<span class="${cl}">${n}</span>`}).join('');
+ $('rsay').textContent=S.mkt==='up'?'Market up: withdraw from investments.':'Market down: pause equity withdrawals and draw from cash value.';
+ document.querySelectorAll('.st').forEach(s=>s.setAttribute('aria-pressed',+s.dataset.p===ps));
+ $('cname').textContent=$('client').value.trim()||'the client';
+ $('sumq').textContent=S.q>=0?Q[S.q]:'Am I on the right path?';
+ $('srows').innerHTML=[['Invested net worth',money(nw)],['In one company',Math.round(pc*100)+'%'],['RSU tax due each April',full(t.due)],['Lost to taxes by '+S.retire,money(a-b)],['Areas covered today',c+' of 8'],['Next step','Analyze']].map(([l,v])=>`<div><span class="lbl">${l}</span><b class="num">${v}</b></div>`).join('');
+}
+$('client').addEventListener('input',render);
+const start=ids.indexOf(location.hash.slice(1));go(start>=0?start:0);
+window.addEventListener('load',()=>window.scrollTo(0,0));
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Client planning demo</title>
+<meta name="claude:search" content="An advisor-led planning dashboard for people who work at public tech companies. It opens with the firm, its ratings and Forbes-ranked advisors, why the practice exists, and survey data on clients with and without an advisor. A right-hand panel of sliders sets income, RSU vests, company stock, brokerage, 401(k) and Roth IRA balances, savings and tax bracket; a strip of live figures and ten steps of charts update together: coverage, growth before and after taxes by account, RSU withholding, single-stock risk, account types, down-market income and next steps. White, navy and gold dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a private-bank planning console the advisor drives across the table
+   IDEA a live client dashboard: one set of inputs, every figure and chart answering at once
+   PICTURE the current step's chart fills the centre; a strip of five live figures sits above it
+   COLOUR pure white, navy #0B2340 leads, rich gold #B08A2E marks what matters, silver for the rest; light only, by brand
+   TYPE EB Garamond for headlines and big figures, Inter for labels, data and controls
+   LAYOUT laptop: steps rail left, figures strip + step centre, inputs panel right; under 1100px the inputs drop below, under 760px the rail becomes a top scroller */
+:root{color-scheme:light;--ink:#0B2340;--char:#2C2C2C;--gold:#B08A2E;--sil:#8E96A1;--sil2:#CDD2D9;--mute:#5B6470;--rule:#E3E6EA;--line:#D3D8DE;--tint:#F5F6F8}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:#fff;color:var(--ink);height:100%}
+body{font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}
+.serif{font-family:"EB Garamond",Georgia,serif}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.app{display:grid;grid-template-columns:228px minmax(0,1fr) 316px;min-height:100%}
+.nav{border-right:1px solid var(--rule);padding:22px 16px;display:flex;flex-direction:column;gap:22px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.mark{font-size:10.5px;font-weight:700;letter-spacing:.2em;padding-left:8px}
+.who{padding:12px;border:1px solid var(--rule);border-radius:12px;display:flex;flex-direction:column;gap:8px}
+.who label{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--mute)}
+.who input{font:15px Inter,sans-serif;color:var(--ink);border:0;border-bottom:1px solid var(--line);padding:4px 0;background:none;min-height:30px}
+.steps{display:flex;flex-direction:column;gap:2px}
+.grp-l{font-size:11px;color:var(--mute);padding:12px 10px 4px;font-weight:600}
+.app.intro{grid-template-columns:228px minmax(0,1fr)}
+.app.intro .inputs,.app.intro .kpis{display:none}
+.steps button{display:flex;align-items:center;gap:10px;border:0;background:none;text-align:left;padding:9px 10px;border-radius:10px;font-size:13.5px;color:var(--mute);min-height:40px}
+.steps button i{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--line);flex-shrink:0}
+.steps button.done{color:var(--ink)}
+.steps button.done i{border-color:var(--ink)}
+.steps button.on{background:var(--ink);color:#fff}
+.steps button.on i{background:var(--gold);border-color:var(--gold)}
+.navfoot{margin-top:auto;display:flex;flex-direction:column;gap:8px}
+.ghost{border:1px solid var(--line);background:#fff;border-radius:99px;padding:9px 16px;font-size:13px;min-height:40px}
+.kbd{font-size:11.5px;color:var(--mute);padding-left:8px}
+</style>
+<div class="app">
+<aside class="nav">
+<span class="mark">HEDUM DISTRICT OFFICE</span>
+<div class="who">
+<label>Prepared for<input id="client" value="Jordan Ellis" autocomplete="off"></label>
+<label>Advisor<input id="advisor" value="Chris Hedum" autocomplete="off"></label>
+</div>
+<nav class="steps" id="rail" aria-label="Demo steps"></nav>
+<div class="navfoot"><button class="ghost" id="reset">Reset to sample</button><span class="kbd">← → to move between steps</span></div>
+</aside>
+
+<style>
+.main{padding:22px clamp(18px,2.4vw,32px) 28px;display:flex;flex-direction:column;gap:18px;background:#fff}
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.crumb{font-size:12.5px;color:var(--mute)}
+.mhead h1{font-family:"EB Garamond",Georgia,serif;font-weight:500;font-size:clamp(26px,2.4vw,32px);line-height:1.1}
+.pn{display:flex;gap:8px}
+.pn button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:9px 18px;min-height:40px;font-size:13px;font-weight:600}
+.pn .p{background:var(--ink);border-color:var(--ink);color:#fff}
+.pn button:disabled{opacity:.35;cursor:default}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.kpi{padding:14px 16px;border-left:1px solid var(--rule);display:flex;flex-direction:column;gap:4px;transition:background .2s}
+.kpi:first-child{border-left:0}
+.kpi span{font-size:11.5px;color:var(--mute)}
+.kpi b{font-family:"EB Garamond",Georgia,serif;font-weight:500;font-size:clamp(24px,2.3vw,32px);line-height:1}
+.kpi .m{height:4px;background:var(--tint);border-radius:4px;overflow:hidden;margin-top:6px}
+.kpi .m div{height:100%;border-radius:4px;transition:width .35s ease}
+.kpi.hot{background:var(--tint)}
+.prog{height:3px;background:var(--rule);border-radius:3px;overflow:hidden}
+.prog div{height:100%;background:var(--gold);transition:width .4s ease}
+</style>
+<main class="main">
+<div class="mhead"><div><span class="crumb" id="crumb"></span><h1 id="title"></h1></div><div class="pn"><button id="prev">Back</button><button class="p" id="nextb">Next</button></div></div>
+<div class="kpis" id="kpis"></div>
+<div class="prog"><div id="prog"></div></div>
+
+<style>
+.ch{display:none}
+.ch.on{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:16px;align-items:stretch;animation:rise .35s ease both}
+.ch.wide.on{grid-template-columns:minmax(0,1fr)}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.card{border:1px solid var(--line);border-radius:16px;padding:20px;background:#fff;display:flex;flex-direction:column;gap:14px}
+.card h3{font-size:12.5px;font-weight:600;color:var(--mute)}
+.card h2{font-family:"EB Garamond",Georgia,serif;font-weight:500;font-size:clamp(26px,2.4vw,34px);line-height:1.08;text-wrap:balance}
+.card h2 em{display:block;color:var(--gold);font-weight:400}
+.lede{font-size:15px;line-height:1.6;color:var(--char)}
+.big{font-family:"EB Garamond",Georgia,serif;font-size:clamp(38px,4vw,56px);line-height:1;letter-spacing:-.02em}
+.gold{color:var(--gold)}
+.note{font-size:12px;line-height:1.5;color:var(--mute)}
+.lbl{font-size:12.5px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:8px 14px;font-size:13.5px;min-height:40px}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--mute)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
+.stackcol{display:flex;flex-direction:column;gap:16px}
+.go{align-self:flex-start;border:0;background:var(--ink);color:#fff;border-radius:99px;padding:12px 28px;font-size:14px;font-weight:600;min-height:44px}
+.go:hover{background:#163563}
+.now{margin-top:auto;border-top:2px solid var(--gold);padding-top:12px;display:flex;flex-direction:column;gap:8px}
+.now>p{font-size:clamp(20px,1.9vw,24px);line-height:1.2;color:var(--ink)}
+.stat{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:0 8px;align-items:center;background:var(--tint);border-radius:12px;padding:10px 14px}
+.stat b{font-family:"EB Garamond",serif;font-size:28px;font-weight:500;line-height:1;color:var(--gold)}
+.stat b.o{color:var(--sil)}
+.stat>span{font-size:11.5px;line-height:1.2;color:var(--mute)}
+.stat p{grid-column:1/-1;font-size:13px;line-height:1.35;margin-top:4px}
+.stat small{display:block;font-size:10.5px;color:var(--mute)}
+.hrow{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end}
+.pair{display:grid;grid-template-columns:auto auto;gap:2px 14px;align-items:baseline}
+.pair b{font-size:15px;text-align:right}
+.fig{position:relative;min-height:250px;flex:1}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig svg text{font-family:Inter,sans-serif;font-size:12px;fill:var(--mute);paint-order:stroke;stroke:#fff;stroke-width:4px}
+</style>
+
+<!-- Our firm -->
+<section class="ch wide" id="firm" data-group="Who we are" data-name="Our firm">
+<div class="card firmtop">
+<div><h2>Keep more of what you earn.<em>Do more of what you love.</em></h2></div>
+<div class="pgk3"><div><b class="serif">Protect</b><span>Insurance and estate planning.</span></div><div class="mid"><b class="serif">Grow</b><span>Investment management and long-term wealth strategy.</span></div><div><b class="serif">Keep</b><span>Tax strategy, equity compensation and RSUs.</span></div></div>
+</div>
+<div class="pillars">
+<div class="card">
+<h3>The platform</h3>
+<div class="serif pbig">Northwestern Mutual</div>
+<div class="rates big4"><span>A++<small>A.M. Best</small></span><span>AAA<small>Fitch</small></span><span>Aa1<small>Moody’s</small></span><span>AA+<small>S&amp;P</small></span></div>
+<ul class="facts"><li><b class="num">36 years</b>Highest ratings given to any U.S. life insurer, from all four agencies.</li><li><b class="num">1857</b>Founded.</li><li><b class="num">97%</b>Life insurance policyowners who stay year after year.</li></ul>
+</div>
+<div class="card">
+<h3>The advisors</h3>
+<div class="serif pbig">Ranked among the top advisors in the nation.</div>
+<ul class="facts"><li><b class="num">31 of 100</b>Forbes Top Financial Security Professionals, 2026.</li><li><b class="num">258</b>Forbes Best-in-State Wealth Advisors, 2026.</li><li><b class="num">23</b>Barron’s Top 1,500 Financial Advisors, 2026.</li><li><b class="num">50 advisors</b>20,000+ clients across Oregon and SW Washington.</li></ul>
+</div>
+<div class="card">
+<h3>Who we work with</h3>
+<div class="serif pbig">High achievers at public tech companies.</div>
+<p class="lede">They earn strong incomes and build meaningful equity.</p>
+<div class="chips tags"><span>RSUs and equity compensation</span><span>Concentrated company stock</span><span>High tax brackets</span><span>401(k) and Roth IRA</span><span>Brokerage accounts</span><span>Families and future goals</span></div>
+</div>
+</div>
+<p class="note">Ratings are for The Northwestern Mutual Life Insurance Company: A.M. Best A++ (highest), Fitch AAA (highest), Moody’s Aa1 (second highest), S&amp;P AA+ (second highest). Third-party ratings are subject to change. Forbes rankings are developed by SHOOK Research.</p>
+</section>
+<style>
+.ch.wide.on{grid-template-columns:minmax(0,1fr)}
+.firmtop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:28px;align-items:center}
+.pgk3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-left:1px solid var(--rule)}
+.pgk3 div{padding:4px 18px;border-right:1px solid var(--rule);display:flex;flex-direction:column;gap:6px}
+.pgk3 b{font-size:clamp(30px,3vw,42px);font-weight:500;line-height:1}
+.pgk3 .mid b{color:var(--gold)}
+.pgk3 span{font-size:13px;color:var(--char)}
+.pillars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.pbig{font-size:24px;line-height:1.15}
+.big4 span{width:52px;font-size:19px;padding:7px 0}
+.big4 small{font-size:8.5px}
+.facts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.facts li{display:grid;grid-template-columns:94px minmax(0,1fr);gap:12px;padding:9px 0;border-top:1px solid var(--rule);font-size:13px;color:var(--char);align-items:baseline}
+.facts b{font-family:"EB Garamond",serif;font-size:21px;font-weight:500;color:var(--ink)}
+.tags{gap:6px}
+.tags span{border:1px solid var(--line);border-radius:99px;padding:6px 11px;font-size:12.5px}
+@media(max-width:900px){.firmtop,.pillars{grid-template-columns:1fr}}
+</style>
+
+<!-- Why we exist -->
+<section class="ch" id="why" data-group="Who we are" data-name="Why we exist">
+<div class="card">
+<h3>Why we exist</h3>
+<h2>We help clients make sense of a complicated financial world.</h2>
+<p class="lede">So they can reach their important financial goals, now and in the future.</p>
+<div class="hookq serif">The question isn’t whether you’ll build wealth.<em>The question is whether you’re making the decisions to keep more of it, protect it, and use it with intention.</em></div>
+</div>
+<div class="card">
+<h3>Why it matters</h3>
+<div class="myth" id="myth"></div>
+<div class="only"><b class="serif num">37%</b><span>of Americans work with a financial advisor.</span><small>Northwestern Mutual 2023 Planning &amp; Progress Study.</small></div>
+</div>
+</section>
+<style>
+.hookq{font-size:clamp(22px,2.1vw,27px);line-height:1.25;border-top:1px solid var(--rule);padding-top:16px;margin-top:auto}
+.hookq em{display:block;color:var(--gold);margin-top:6px}
+.myth{display:flex;flex-direction:column;gap:10px}
+.mrow{display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(0,1.2fr);gap:10px;align-items:center;text-align:left;border:1px solid var(--line);background:#fff;border-radius:14px;padding:14px 16px;min-height:76px}
+.mrow .a{font-size:13.5px;color:var(--mute);text-decoration:line-through;text-decoration-color:var(--sil)}
+.mrow .ar{color:var(--gold);font-size:18px;text-align:center}
+.mrow .b{font-family:"EB Garamond",serif;font-size:19px;line-height:1.2;color:var(--ink)}
+.mrow small{display:block;font-family:Inter,sans-serif;font-size:11px;color:var(--mute);text-decoration:none;margin-bottom:3px}
+.only{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 14px;align-items:center;border-top:1px solid var(--rule);padding-top:14px}
+.only b{font-size:46px;font-weight:500;color:var(--gold);line-height:1;grid-row:span 2}
+.only span{font-size:15px}
+.only small{font-size:11.5px;color:var(--mute)}
+</style>
+
+<!-- Advisor advantage -->
+<section class="ch" id="advantage" data-group="Who we are" data-name="The advisor advantage">
+<div class="card">
+<h3>The advisor advantage</h3>
+<div class="adv"><b class="serif num">2.6x</b><span>more likely to feel very financially secure with an advisor. 54% with, 21% without.</span></div>
+<div class="adv"><b class="serif num">2 years</b><span>earlier: the age Americans with an advisor expect to retire, 64 versus 66.</span></div>
+<div class="nowlist"><span class="lbl">What clients can now do</span>
+<div><i></i>Spend with clarity, and save for later at the same time.</div>
+<div><i></i>Enjoy today without sacrificing tomorrow.</div>
+<div><i></i>Handle the unexpected without starting over.</div>
+<div><i></i>Work past retirement age by choice, not necessity.</div>
+</div>
+<button class="go" data-next>Begin the demo</button>
+</div>
+<div class="card">
+<div class="hrow"><h3>% of Americans who agree</h3><div class="legend"><span><i style="background:var(--ink)"></i>With an advisor</span><span><i style="background:var(--sil2)"></i>Without</span></div></div>
+<div class="dbl" id="dbl"></div>
+<p class="note">Northwestern Mutual Planning &amp; Progress Study, conducted by The Harris Poll: 2018 (clarity, work past retirement, very secure), 2023 (enjoy today, emergencies, long-term security), 2024 (expected retirement age) and 2026 (prepared for retirement).</p>
+</div>
+</section>
+<style>
+.adv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;padding-bottom:12px;border-bottom:1px solid var(--rule)}
+.adv b{font-size:clamp(40px,4vw,54px);font-weight:500;line-height:1;color:var(--gold)}
+.adv span{font-size:14px;color:var(--char)}
+.nowlist{display:flex;flex-direction:column;gap:8px}
+.nowlist div{display:flex;gap:10px;align-items:baseline;font-size:15px;font-weight:500}
+.nowlist i{width:8px;height:8px;border-radius:50%;background:var(--gold);flex-shrink:0;transform:translateY(-1px)}
+.dbl{display:flex;flex-direction:column;gap:12px}
+.dr{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1.6fr);gap:14px;align-items:center}
+.dr p{font-size:13.5px;line-height:1.35}
+.dr p small{display:block;font-size:11px;color:var(--mute)}
+.bars{display:flex;flex-direction:column;gap:3px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:8px;align-items:center}
+.bar div{height:15px;border-radius:4px;transition:width .6s ease}
+.bar b{font-size:13px;text-align:right}
+.bar.w div{background:var(--ink)}
+.bar.o div{background:var(--sil2)}
+.bar.o b{color:var(--mute);font-weight:500}
+</style>
+<!-- Clarity -->
+<section class="ch" id="clarity" data-group="Your plan" data-name="Clarity" data-title="They want clarity.">
+<div class="card">
+<h2>They want clarity.</h2>
+<p class="lede">Most successful people don’t need more information. They rarely need more products.</p>
+<p class="note">Ask which question matters most today. It returns on the last step.</p>
+<div class="now"><span class="lbl">Now you can</span><p class="serif">Answer all three questions with a plan behind them.</p><div class="stat"><b class="num">67%</b><span>with an advisor</span><b class="num o">44%</b><span>without</span><p>Have clarity on how much to spend now and save for later.<small>Northwestern Mutual 2018 Planning &amp; Progress Study.</small></p></div></div>
+</div>
+<div class="card qs" id="qs"></div>
+</section>
+<style>
+.qs{gap:10px}
+.q{display:flex;align-items:center;gap:18px;text-align:left;border:1px solid var(--line);background:#fff;border-radius:14px;padding:20px 22px;min-height:80px;transition:all .2s}
+.q .serif{font-size:clamp(22px,2.2vw,28px);line-height:1.15;font-style:italic;flex:1}
+.q .tick{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);flex-shrink:0}
+.q[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:#fff}
+.q[aria-pressed=true] .tick{border-color:var(--gold);background:var(--gold);box-shadow:inset 0 0 0 4px var(--ink)}
+</style>
+
+<!-- Picture -->
+<section class="ch wide" id="picture" data-group="Your plan" data-name="Your picture" data-title="Where you are now.">
+<div class="card">
+<div class="hrow"><div><h3>Invested net worth</h3><div class="big num" id="nw"></div></div><p class="lede" style="max-width:30em">Wherever you are today is where we start. Set the figures in the panel on the right with the client.</p></div>
+<div class="stackbar" id="nwbar"></div>
+<div class="acc" id="acc"></div>
+<div class="now"><span class="lbl">Now you can</span><p class="serif">See everything you own, and how each part is taxed, in one place.</p><div class="stat"><b class="num">75%</b><span>with an advisor</span><b class="num o">47%</b><span>without</span><p>Have achieved, or will achieve, long-term financial security.<small>Northwestern Mutual 2023 Planning &amp; Progress Study.</small></p></div></div>
+</div>
+</section>
+<style>
+.stackbar{display:flex;height:64px;border-radius:12px;overflow:hidden;gap:3px}
+.stackbar div{transition:width .35s ease;display:flex;align-items:flex-end;padding:8px 10px;font-size:12px;font-weight:600;color:#fff;overflow:hidden;white-space:nowrap}
+.acc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.ac{border:1px solid var(--rule);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.ac .t{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.ac .t i{width:10px;height:10px;border-radius:50%}
+.ac b{font-family:"EB Garamond",Georgia,serif;font-weight:500;font-size:30px;line-height:1}
+.ac small{font-size:12px;color:var(--mute)}
+.ac .pctl{font-size:12px;color:var(--ink);font-weight:600}
+</style>
+
+<!-- Portfolio or plan -->
+<section class="ch" id="plan" data-group="Your plan" data-name="Portfolio or plan" data-title="Portfolio or plan.">
+<div class="card">
+<h2>A portfolio is a collection of investments.<em>A plan covers the whole picture.</em></h2>
+<p class="lede">Many people at public tech companies have an investment person, or manage it themselves. Tap each area the client has a clear plan for today.</p>
+<div class="ring"><svg viewBox="0 0 120 120" id="ring" role="img" aria-label="Planning areas covered"></svg><div class="ringtxt"><span class="big num" id="covn"></span><span class="lbl">of 8 covered</span></div></div>
+<div class="now"><span class="lbl">Now you can</span><p class="serif">Have a plan for every area, not only the investments.</p><div class="stat"><b class="num">54%</b><span>with an advisor</span><b class="num o">21%</b><span>without</span><p>Feel very financially secure.<small>Northwestern Mutual 2018 Planning &amp; Progress Study.</small></p></div></div>
+</div>
+<div class="card"><h3>Planning areas</h3><div class="covlist" id="covlist"></div></div>
+</section>
+<style>
+.ring{position:relative;width:180px;aspect-ratio:1;align-self:center}
+.ring svg{width:100%;height:100%}
+.ringtxt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.covlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cv{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;border:1px solid var(--line);background:#fff;border-radius:12px;padding:12px 14px;min-height:62px}
+.cv span{font-size:14.5px;font-weight:600}
+.cv small{font-size:11px;color:var(--mute);letter-spacing:.06em}
+.cv i{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line);flex-shrink:0}
+.cv[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.cv[aria-pressed=true] small{color:#C9D0DA}
+.cv[aria-pressed=true] i{background:var(--gold);border-color:var(--gold)}
+</style>
+
+<!-- Ingredients -->
+<section class="ch" id="ingredients" data-group="Your plan" data-name="Time, returns, taxes" data-title="Three main ingredients to wealth.">
+<div class="card">
+<div class="ingr">
+<div><b class="serif">Time</b><p>You can control it. There is no substitute for the time value of money.</p></div>
+<div><b class="serif">Returns</b><p>Can be an unknown without properly managed capital allocation.</p></div>
+<div class="t"><b class="serif">Taxes</b><p>Can reduce returns on investment portfolios.</p></div>
+</div>
+<div class="now"><span class="lbl">Now you can</span><p class="serif">See what you keep, not only what you earn.</p><div class="stat"><b class="num">74%</b><span>with an advisor</span><b class="num o">43%</b><span>without</span><p>Believe they will be financially prepared for retirement.<small>Northwestern Mutual 2026 Planning &amp; Progress Study.</small></p></div></div>
+<p class="note">Hypothetical. Brokerage, 401(k) and Roth IRA balances plus monthly savings to brokerage; company stock not included. All grow at 10.2% before taxes. Brokerage grows at 8.2% after taxes paid along the way. 401(k) withdrawals taxed at the current federal bracket; Roth IRA withdrawals tax-free*. Morningstar long-run stock returns. Past performance is no guarantee of future results. © Morningstar 2020. *Subject to applicable IRS rules.</p>
+</div>
+<div class="card">
+<div class="hrow"><div><h3>Lost to taxes by age <span id="ra1"></span></h3><div class="big num gold" id="gap"></div></div><div class="pair"><span class="lbl">Before taxes</span><b class="num" id="fvpre"></b><span class="lbl">After taxes</span><b class="num" id="fvpost"></b></div></div>
+<div class="fig"><svg id="grow" role="img" aria-label="Growth before and after taxes"></svg></div>
+<div class="legend"><span><i style="background:var(--sil)"></i>Before taxes</span><span><i style="background:var(--ink)"></i>What you keep after taxes</span><span><i style="background:rgba(176,138,46,.45)"></i>Taxes</span></div>
+<div class="keep" id="keep"></div>
+</div>
+</section>
+<style>
+.ingr{display:flex;flex-direction:column;border-top:1px solid var(--rule)}
+.ingr div{display:flex;flex-direction:column;gap:2px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.ingr b{font-size:26px;font-weight:500;line-height:1.1}
+.ingr p{font-size:14px;color:var(--char)}
+.ingr .t b{color:var(--gold)}
+.keep{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr));font-size:13.5px}
+.keep>div{padding:8px 6px;border-bottom:1px solid var(--rule);text-align:right}
+.keep>div:nth-child(4n+1){text-align:left}
+.keep .h{font-size:11.5px;color:var(--mute);border-bottom:1px solid var(--ink)}
+.keep .t{font-weight:700;border-bottom:0}
+.keep .g{color:var(--gold);font-weight:600}
+</style>
+
+<!-- Taxes -->
+<section class="ch" id="taxes" data-group="Your plan" data-name="Taxed three times" data-title="One dollar can be taxed three times.">
+<div class="card">
+<h2>One dollar can be taxed three times.<em>Planning aims to remove two.</em></h2>
+<div class="gates" id="gates"></div>
+<div class="now"><span class="lbl">Now you can</span><p class="serif">Plan for April instead of being surprised by it.</p></div>
+</div>
+<div class="card">
+<div class="hrow"><div><h3>RSU tax due in April, each year</h3><div class="big num gold" id="due"></div></div><div class="pair"><span class="lbl">RSUs vesting</span><b class="num" id="vestv"></b><span class="lbl">Federal bracket</span><b class="num" id="brv"></b></div></div>
+<div class="wbars" id="wbars"></div>
+<p class="lede" id="duenote" style="font-size:14px"></p>
+<p class="note">When RSUs vest, employers usually withhold federal tax at a flat 22% on the first $1 million of supplemental wages each year, and 37% above that. Federal income tax only; state tax and FICA not shown. Assumes the full vest is taxed at the bracket chosen. Northwestern Mutual and its financial representatives do not give legal or tax advice.</p>
+</div>
+</section>
+<style>
+.gates{display:flex;flex-direction:column;gap:8px}
+.gate{display:grid;grid-template-columns:40px minmax(0,1fr);gap:14px;align-items:center;text-align:left;border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px 14px;min-height:66px}
+.gate .dot{width:40px;height:40px;border-radius:50%;border:2px solid var(--gold);display:flex;align-items:center;justify-content:center;font-family:"EB Garamond",serif;font-size:19px;color:var(--gold)}
+.gate b{font-family:"EB Garamond",serif;font-size:22px;font-weight:500;display:block;line-height:1.1}
+.gate span{font-size:13.5px;color:var(--char)}
+.gate[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.gate[aria-pressed=true] .dot{background:var(--gold);color:#fff}
+.wbars{display:flex;flex-direction:column;gap:14px}
+.wb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px}
+.wb b{font-size:15px;text-align:right}
+.wb .tr{grid-column:1/-1;height:24px;background:var(--tint);border-radius:6px;overflow:hidden}
+.wb .tr div{height:100%;border-radius:6px;transition:width .35s ease}
+</style>
+
+<!-- One company -->
+<section class="ch" id="concentration" data-group="Your plan" data-name="One company" data-title="How much rides on one stock?">
+<div class="card">
+<h2>How much rides on one stock?</h2>
+<p class="lede">RSUs build wealth fast, and they build it in one place. Move the drop to see what a fall in the company’s share price does to the whole picture.</p>
+<div class="sliders" id="dropsl"></div>
+<p class="note">Hypothetical. Brokerage, 401(k) and Roth IRA held level.</p>
+<div class="now"><span class="lbl">Now you can</span><p class="serif">Decide how much of your future rides on one stock.</p><div class="stat"><b class="num">80%</b><span>with an advisor</span><b class="num o">49%</b><span>without</span><p>Have planning that accounts for unplanned financial or health emergencies.<small>Northwestern Mutual 2023 Planning &amp; Progress Study.</small></p></div></div>
+</div>
+<div class="card">
+<div class="hrow"><div><h3>Net worth change</h3><div class="big num gold" id="loss"></div></div><div class="pair"><span class="lbl">Today</span><b class="num" id="nw0"></b><span class="lbl">After the drop</span><b class="num" id="nw1"></b></div></div>
+<div class="towers" id="towers"></div>
+<div class="legend" id="tleg"></div>
+</div>
+</section>
+<style>
+.towers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;height:260px;align-items:end;padding:0 10% 26px}
+.tower{display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:3px;position:relative}
+.tower div{border-radius:5px;transition:height .35s ease}
+.tower span{position:absolute;bottom:-24px;left:0;right:0;text-align:center;font-size:12.5px;color:var(--mute)}
+.lossblk{background:repeating-linear-gradient(135deg,#fff 0 6px,rgba(176,138,46,.35) 6px 8px);border:1.5px dashed var(--gold)}
+</style>
+
+<!-- Vehicles -->
+<section class="ch" id="vehicles" data-group="Your plan" data-name="The vehicles" data-title="Where the money sits decides how it is taxed.">
+<div class="card">
+<h2>Where the money sits decides how it is taxed.</h2>
+<p class="lede">Each account type is taxed at different moments. Tap an account.</p>
+<div class="vsel" id="vsel"></div>
+<div class="now"><span class="lbl">Now you can</span><p class="serif">Choose where each new dollar goes, based on how it will be taxed.</p></div>
+<p class="note">*Tax treatment is subject to applicable IRS rules, account qualifications, policy structure, and distribution requirements. PLI is permanent life insurance.</p>
+</div>
+<div class="card">
+<div class="vgrid" id="vgrid"></div>
+<div class="legend"><span><i style="background:var(--gold)"></i>Taxed</span><span><i style="border:2px solid var(--ink);background:#fff"></i>Tax-free</span><span><i style="border:2px dashed var(--sil);background:#fff"></i>Tax-deferred</span></div>
+<div class="vbal" id="vbal"></div>
+</div>
+</section>
+<style>
+.vsel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.vsel button{border:1px solid var(--line);background:#fff;border-radius:12px;padding:12px;font-family:"EB Garamond",serif;font-size:21px;min-height:52px}
+.vsel button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.vgrid{display:grid;grid-template-columns:minmax(0,1.2fr) repeat(3,minmax(0,1fr)) minmax(0,1.3fr);align-items:center}
+.vgrid>div{padding:12px 6px;border-bottom:1px solid var(--rule);transition:background .2s,opacity .2s}
+.vgrid .h{font-size:11.5px;color:var(--mute);text-align:center;border-bottom:1px solid var(--ink)}
+.vgrid .h:first-child{text-align:left}
+.vgrid .n{font-family:"EB Garamond",serif;font-size:20px}
+.vgrid .c{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--mute);text-align:center}
+.vgrid .l{font-size:12.5px;font-weight:600;text-align:right}
+.vgrid .dim{opacity:.35}
+.vgrid .sel{background:var(--tint)}
+.d{width:22px;height:22px;border-radius:50%;display:inline-block}
+.d.tx{background:var(--gold)}.d.fr{border:2px solid var(--ink)}.d.df{border:2px dashed var(--sil)}
+.vbal{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--rule);padding-top:12px;gap:12px}
+.vbal b{font-family:"EB Garamond",serif;font-size:28px;font-weight:500}
+</style>
+
+<!-- Choices -->
+<section class="ch" id="choices" data-group="Your plan" data-name="Choices" data-title="Having choices and flexibility really matters.">
+<div class="card">
+<h2>Having choices and flexibility really matters.</h2>
+<p class="lede">Income can come from many places. In a down market, the plan pauses withdrawals from investments and draws from insurance cash value instead, so investments can recover untouched.</p>
+<div class="chips" id="mkt"></div>
+<div class="now"><span class="lbl">Now you can</span><p class="serif">Draw income in a down market without selling investments at a loss.</p><div class="stat"><b class="num">76%</b><span>with an advisor</span><b class="num o">59%</b><span>without</span><p>Can enjoy today without sacrificing happiness in the future.<small>Northwestern Mutual 2023 Planning &amp; Progress Study.</small></p></div></div>
+</div>
+<div class="card">
+<div class="route">
+<div class="rcol"><h3>Sources</h3><div id="srcs" class="srcs"></div></div>
+<div class="rarrow" aria-hidden="true">→</div>
+<div class="rcol"><h3>Uses</h3><div class="uses"><span>Retirement income</span><span>Education</span><span>Legacy</span></div><p class="serif rsay" id="rsay"></p></div>
+</div>
+<p class="note">The primary purpose of permanent life insurance is to provide a death benefit. Using cash values to supplement retirement income will reduce benefits and may affect other aspects of your plan. The graphic is hypothetical and illustrates the concept of asset diversification.</p>
+</div>
+</section>
+<style>
+.route{display:grid;grid-template-columns:minmax(0,1.4fr) 36px minmax(0,1fr);gap:14px;align-items:start;flex:1}
+.rcol{display:flex;flex-direction:column;gap:10px}
+.srcs{display:flex;flex-wrap:wrap;gap:7px}
+.src{border:1px solid var(--line);border-radius:99px;padding:7px 12px;font-size:13px;transition:all .3s}
+.src.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.src.cv{background:var(--gold);border-color:var(--gold);color:#fff}
+.src.off{opacity:.4;text-decoration:line-through}
+.rarrow{font-size:26px;color:var(--gold);align-self:center;text-align:center}
+.uses{display:flex;flex-direction:column;gap:8px}
+.uses span{background:var(--ink);color:#fff;border-radius:10px;padding:11px 13px;font-size:13.5px;font-weight:600}
+.rsay{font-size:19px;line-height:1.3;font-style:italic;color:var(--gold)}
+</style>
+
+<!-- Next -->
+<section class="ch" id="next" data-group="Your plan" data-name="Next step" data-title="We start with you.">
+<div class="card">
+<h2>We don’t start with solutions.<em>We start with you.</em></h2>
+<div class="proc" id="proc"></div>
+<div class="now"><span class="lbl">Now you can</span><p class="serif">Work past retirement age by choice, not necessity.</p><div class="stat"><b class="num">41%</b><span>with an advisor</span><b class="num o">61%</b><span>without</span><p>Expect to work past retirement age from necessity. Lower is better.<small>Northwestern Mutual 2018 Planning &amp; Progress Study.</small></p></div></div>
+<div class="team">
+<div><span class="lbl">The team</span><b class="serif">50 advisors</b><span class="note">20,000+ clients across Oregon and SW Washington.</span></div>
+<div><span class="lbl">The company</span><b class="serif">Since 1857</b><div class="rates"><span>A++<small>A.M. Best</small></span><span>AAA<small>Fitch</small></span><span>Aa1<small>Moody’s</small></span><span>AA+<small>S&amp;P</small></span></div></div>
+</div>
+</div>
+<div class="card">
+<span class="lbl">Prepared for <b id="cname" style="color:var(--ink)"></b></span>
+<p class="serif sumq" id="sumq"></p>
+<div class="srows" id="srows"></div>
+<div class="nextbox">
+<span class="lbl">Next meeting · Analyze · Our team dives into the data and builds the financial plan.</span>
+<div class="nrow"><label class="fld"><span class="lbl">Date</span><input type="date" id="ndate"></label><label class="fld"><span class="lbl">Time</span><input type="time" id="ntime" value="16:00"></label><button class="go" id="book">Set the planning meeting</button></div>
+<p class="serif booked" id="booked" hidden></p>
+</div>
+<p class="note">Northwestern Mutual and its financial representatives do not give legal or tax advice. Ratings are for The Northwestern Mutual Life Insurance Company: A.M. Best A++ (highest), Fitch AAA (highest), Moody’s Aa1 (second highest), S&amp;P AA+ (second highest). Third-party ratings are subject to change. All figures are hypothetical.</p>
+</div>
+</section>
+<style>
+.proc{position:relative;display:flex;flex-direction:column}
+.st{display:grid;grid-template-columns:36px minmax(0,1fr);gap:14px;text-align:left;background:none;border:0;padding:8px 0;align-items:start}
+.st .o{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--ink);background:#fff;position:relative;z-index:1;transition:all .3s}
+.st b{font-size:15.5px;display:block}
+.st span{font-size:13.5px;color:var(--char)}
+.st[aria-pressed=true] .o{background:var(--ink);box-shadow:inset 0 0 0 5px var(--ink),inset 0 0 0 12px var(--gold)}
+.proc::before{content:"";position:absolute;left:17.5px;top:26px;bottom:26px;width:1.5px;background:var(--ink)}
+.team{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;border-top:1px solid var(--rule);padding-top:14px}
+.team>div{display:flex;flex-direction:column;gap:3px}
+.team b{font-size:26px;font-weight:500;line-height:1.1}
+.rates{display:flex;gap:4px;margin-top:4px;flex-wrap:wrap}
+.rates span{background:var(--ink);color:#fff;border-radius:7px;padding:5px 0;width:44px;text-align:center;font-family:"EB Garamond",serif;font-size:16px;line-height:1.1}
+.rates small{display:block;font-family:Inter,sans-serif;font-size:8px;color:#C9D0DA}
+.sumq{font-size:24px;line-height:1.2;font-style:italic}
+.srows{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.srows div{background:#fff;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.srows b{font-family:"EB Garamond",serif;font-size:26px;font-weight:500;line-height:1.1}
+.nextbox{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--rule);padding-top:14px}
+.nrow{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.fld{display:flex;flex-direction:column;gap:4px}
+.fld input{font:15px Inter,sans-serif;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px;background:#fff}
+.booked{font-size:19px;color:var(--gold)}
+</style>
+</main>
+
+<style>
+.inputs{border-left:1px solid var(--rule);padding:22px 20px;display:flex;flex-direction:column;gap:18px;position:sticky;top:0;height:100vh;overflow-y:auto;background:#fff}
+.inputs h2{font-size:12.5px;font-weight:600;color:var(--mute)}
+.grp{display:flex;flex-direction:column;gap:4px;padding-bottom:14px;border-bottom:1px solid var(--rule)}
+.grp:last-child{border-bottom:0}
+.sliders{display:flex;flex-direction:column;gap:4px}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:baseline}
+.sl span{font-size:13px}
+.sl b{font-weight:600;font-size:14px}
+.sl input{grid-column:1/-1;width:100%;-webkit-appearance:none;appearance:none;height:26px;background:transparent}
+.sl input::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(var(--ink),var(--ink)) 0/var(--p,50%) 100% no-repeat,var(--rule)}
+.sl input::-moz-range-track{height:4px;border-radius:4px;background:var(--rule)}
+.sl input::-moz-range-progress{height:4px;border-radius:4px;background:var(--ink)}
+.sl input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid var(--ink);margin-top:-7px}
+.sl input::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:#fff;border:2px solid var(--ink)}
+.inputs .chip{padding:6px 12px;min-height:36px;font-size:13px}
+@media(max-width:1100px){.app{grid-template-columns:212px minmax(0,1fr)}.inputs{grid-column:2;position:static;height:auto;border-left:0;border-top:1px solid var(--rule);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 28px}.inputs>h2{grid-column:1/-1}.grp{border-bottom:0}}
+@media(max-width:760px){.app,.app.intro{grid-template-columns:1fr}.grp-l{display:none}.nav{position:static;height:auto;border-right:0;border-bottom:1px solid var(--rule);flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px}.who{display:none}.navfoot{display:none}.steps{flex-direction:row;overflow-x:auto;flex-basis:100%;scrollbar-width:none}.steps button{flex:none}.inputs{grid-column:1;grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi:nth-child(odd){border-left:0}.kpi{border-top:1px solid var(--rule)}.ch.on{grid-template-columns:1fr}.acc{grid-template-columns:repeat(2,minmax(0,1fr))}.srows{grid-template-columns:repeat(2,minmax(0,1fr))}.mhead{flex-wrap:wrap}}
+</style>
+<aside class="inputs" aria-label="Client inputs">
+<h2>Client inputs · sample figures</h2>
+<div class="grp"><span class="lbl">Profile</span><div class="sliders" id="g1"></div></div>
+<div class="grp"><span class="lbl">Income and equity</span><div class="sliders" id="g2"></div></div>
+<div class="grp"><span class="lbl">Accounts</span><div class="sliders" id="g3"></div></div>
+<div class="grp"><span class="lbl">Federal tax bracket</span><div class="chips" id="brk" style="margin-top:4px"></div></div>
+</aside>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const SAMPLE={age:38,retire:60,salary:240000,vest:180000,held:420000,inv:350000,k401:280000,roth:60000,save:3000,br:.35,drop:30};
+const S=Object.assign({},SAMPLE,{q:-1,cover:{inv:true},mkt:'down',veh:'PLI',gate:0});
+const money=v=>{const a=Math.abs(v),s=v<0?'−':'';if(a>=1e6)return s+'$'+(a/1e6).toFixed(a>=1e7?1:2)+'M';if(a>=1e4)return s+'$'+Math.round(a/1e3)+'K';return s+'$'+Math.round(a).toLocaleString('en-US')};
+const full=v=>'$'+Math.round(v).toLocaleString('en-US');
+const BK=[['held','Company stock','#B08A2E','Taxed when it vests. Gains taxed when sold.'],['inv','Brokerage','#0B2340','Taxed along the way.'],['k401','401(k)','#8E96A1','Taxed when you use it.'],['roth','Roth IRA','#CDD2D9','Tax-free when you use it.*']];
+
+/* steps */
+const secs=[...document.querySelectorAll('.ch')],ids=secs.map(s=>s.id);
+let cur=0,seen=0;
+$('rail').innerHTML=secs.map((s,i)=>(i===0||secs[i-1].dataset.group!==s.dataset.group?`<span class="grp-l">${s.dataset.group}</span>`:'')+`<button data-i="${i}"><i></i>${s.dataset.name}</button>`).join('');
+const go=i=>{cur=Math.max(0,Math.min(secs.length-1,i));seen=Math.max(seen,cur);
+ secs.forEach((s,k)=>s.classList.toggle('on',k===cur));
+ [...$('rail').querySelectorAll('button')].forEach((b,k)=>{b.classList.toggle('on',k===cur);b.classList.toggle('done',k<=seen);if(k===cur)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')});
+ {const r=$('rail'),b=r.querySelectorAll('button')[cur];if(r.scrollWidth>r.clientWidth)r.scrollLeft=b.offsetLeft-(r.clientWidth-b.offsetWidth)/2}
+ document.querySelector('.app').classList.toggle('intro',secs[cur].dataset.group==='Who we are');
+ $('crumb').textContent=`${secs[cur].dataset.group} · Step ${cur+1} of ${secs.length}`;$('title').textContent=secs[cur].dataset.name;
+ $('prog').style.width=((cur+1)/secs.length*100)+'%';
+ $('prev').disabled=cur===0;$('nextb').textContent=cur===secs.length-1?'Start over':'Next';
+ if(location.hash!=='#'+ids[cur])history.replaceState(null,'','#'+ids[cur]);
+ render();window.scrollTo(0,0);};
+$('rail').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(+b.dataset.i)});
+$('prev').onclick=()=>go(cur-1);
+$('nextb').onclick=()=>go(cur===secs.length-1?0:cur+1);
+document.querySelectorAll('[data-next]').forEach(b=>b.onclick=()=>go(cur+1));
+document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName)&&e.target.type!=='range')return;if(e.target.type==='range')return;if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1)});
+window.addEventListener('hashchange',()=>{const i=ids.indexOf(location.hash.slice(1));if(i>=0&&i!==cur)go(i)});
+
+/* sliders */
+const SL={
+ age:['Age',25,60,1,v=>v],
+ retire:['Financial independence at',45,70,1,v=>v],
+ salary:['Base salary',100000,600000,10000,full],
+ vest:['RSUs vesting each year',0,1500000,10000,full],
+ held:['Company stock still held',0,3000000,10000,full],
+ inv:['Brokerage',0,5000000,10000,full],
+ k401:['401(k)',0,3000000,10000,full],
+ roth:['Roth IRA',0,1000000,5000,full],
+ save:['Saved each month',0,20000,250,full],
+ drop:['Company share price falls',0,70,5,v=>v+'%']};
+const mk=(host,keys)=>{$(host).innerHTML=keys.map(k=>{const[l,mn,mx,st]=SL[k];return`<label class="sl"><span>${l}</span><b class="num" id="v_${k}_${host}"></b><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${S[k]}" aria-label="${l}"></label>`}).join('');
+ $(host).addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;S[k]=+e.target.value;if(k==='age'&&S.retire<=S.age)S.retire=S.age+1;if(k==='retire'&&S.retire<=S.age)S.age=S.retire-1;flash(k);render()})};
+mk('g1',['age','retire']);mk('g2',['salary','vest','held']);mk('g3',['inv','k401','roth','save']);mk('dropsl',['drop']);
+const syncSl=()=>document.querySelectorAll('.sl input').forEach(r=>{const k=r.dataset.k;if(+r.value!==S[k])r.value=S[k];const[,mn,mx,,f]=SL[k];r.style.setProperty('--p',((S[k]-mn)/(mx-mn)*100)+'%');$('v_'+k+'_'+r.closest('.sliders').id).textContent=f(S[k])});
+const BR=[.24,.32,.35,.37];
+$('brk').innerHTML=BR.map(b=>`<button class="chip" data-b="${b}">${Math.round(b*100)}%</button>`).join('');
+$('brk').onclick=e=>{const b=e.target.closest('[data-b]');if(b){S.br=+b.dataset.b;flash('br');render()}};
+$('reset').onclick=()=>{Object.assign(S,SAMPLE);render()};
+
+/* kpi strip, with a soft highlight on the figure an input just moved */
+const KP=[['nw','Invested net worth'],['pc','In one company'],['due','RSU tax due in April'],['lost','Lost to taxes by'],['cov','Planning areas covered']];
+$('kpis').innerHTML=KP.map(([k,l])=>`<div class="kpi" id="k_${k}"><span id="kl_${k}">${l}</span><b class="num" id="kv_${k}"></b><div class="m"><div id="km_${k}"></div></div></div>`).join('');
+const HOT={held:['nw','pc'],inv:['nw','pc','lost'],k401:['nw','pc','lost'],roth:['nw','pc','lost'],vest:['due'],br:['due','lost'],save:['lost'],age:['lost'],retire:['lost']};
+let ht;const flash=k=>{document.querySelectorAll('.kpi').forEach(x=>x.classList.remove('hot'));(HOT[k]||[]).forEach(id=>$('k_'+id).classList.add('hot'));clearTimeout(ht);ht=setTimeout(()=>document.querySelectorAll('.kpi').forEach(x=>x.classList.remove('hot')),900)};
+
+/* intro */
+const DB=[['Believe they will be financially prepared for retirement',74,43,'2026'],['Have clarity on spending now versus saving for later',67,44,'2018'],['Can enjoy today without sacrificing happiness in the future',76,59,'2023'],['Planning accounts for unplanned financial or health emergencies',80,49,'2023'],['Have achieved, or will achieve, long-term financial security',75,47,'2023'],['Feel very financially secure',54,21,'2018'],['Expect to work past retirement age from necessity. Lower is better.',41,61,'2018']];
+$('dbl').innerHTML=DB.map(([l,w,o,y])=>`<div class="dr"><p>${l}<small>${y}</small></p><div class="bars"><div class="bar w"><div style="width:${w}%"></div><b class="num">${w}%</b></div><div class="bar o"><div style="width:${o}%"></div><b class="num">${o}%</b></div></div></div>`).join('');
+const MY=[['Having an investment person means having a plan.','A portfolio is a collection of investments. A financial plan is a framework for making great decisions.'],['Returns are the part that matters most.','Time is fixed. Returns depend on the market. Taxes are the part you can control.'],['More information leads to better decisions.','Most successful people don’t need more information. They want clarity.']];
+$('myth').innerHTML=MY.map(([a,b])=>`<div class="mrow"><span class="a"><small>The common belief</small>${a}</span><span class="ar" aria-hidden="true">→</span><span class="b">${b}</span></div>`).join('');
+
+/* clarity */
+const Q=['Am I making smart decisions?','Am I missing anything important?','Am I on the right path?'];
+$('qs').innerHTML=Q.map((q,i)=>`<button class="q" data-q="${i}"><span class="serif">${q}</span><span class="tick"></span></button>`).join('');
+$('qs').onclick=e=>{const b=e.target.closest('[data-q]');if(b){S.q=S.q===+b.dataset.q?-1:+b.dataset.q;render()}};
+
+/* coverage */
+const COV=[['inv','Investments','GROW'],['rsu','Equity compensation and RSUs','KEEP'],['tax','Tax strategy','KEEP'],['ret','Retirement income','GROW'],['ins','Insurance','PROTECT'],['est','Estate planning','PROTECT'],['cash','Cash reserve','PROTECT'],['edu','Education','GROW']];
+$('covlist').innerHTML=COV.map(([k,n,t])=>`<button class="cv" data-c="${k}"><span><small>${t}</small><br>${n}</span><i></i></button>`).join('');
+$('covlist').onclick=e=>{const b=e.target.closest('[data-c]');if(b){S.cover[b.dataset.c]=!S.cover[b.dataset.c];render()}};
+
+/* gates */
+const G=[['In','When you earn it.','RSUs are taxed as income the day they vest.'],['Growth','When it grows.','Gains and dividends in a taxable account are taxed along the way.'],['Out','When you use it.','Withdrawals from pre-tax accounts like a 401(k) are taxed as income.']];
+$('gates').innerHTML=G.map(([a,b],i)=>`<button class="gate" data-g="${i}"><span class="dot">${i+1}</span><span><b>${a}</b><span>${b}</span></span></button>`).join('');
+$('gates').onclick=e=>{const b=e.target.closest('[data-g]');if(b){S.gate=+b.dataset.g;render()}};
+
+/* vehicles */
+const V=[['401(k)',['fr','Tax-free'],['df','Tax-deferred'],['tx','Taxed'],'No (59½)','k401'],['Roth IRA',['tx','Taxed'],['fr','Tax-free*'],['fr','Tax-free*'],'No (59½)','roth'],['Brokerage',['tx','Taxed'],['tx','Taxed'],['tx','Taxed'],'Yes (10-year vest)','inv'],['PLI',['tx','Taxed'],['fr','Tax-free*'],['fr','Tax-free*'],'Yes (15-year vest)','']];
+$('vsel').innerHTML=V.map(v=>`<button data-v="${v[0]}">${v[0]}</button>`).join('');
+$('vsel').onclick=e=>{const b=e.target.closest('[data-v]');if(b){S.veh=b.dataset.v;render()}};
+
+/* market */
+$('mkt').innerHTML=[['up','Market up'],['down','Market down']].map(([k,n])=>`<button class="chip" data-m="${k}">${n}</button>`).join('');
+$('mkt').onclick=e=>{const b=e.target.closest('[data-m]');if(b){S.mkt=b.dataset.m;render()}};
+const SRC=[['Investments','eq'],['401(k) / IRA','eq'],['Concentrated assets','eq'],['Roth',''],['PLI cash value','cv'],['Cash reserve','cv'],['Social Security',''],['Pension',''],['Rental income',''],['Income annuities',''],['529','']];
+
+/* process + next meeting */
+const P=[['Understand','What’s most important, what you’re trying to accomplish, and what’s in front of you.'],['Analyze','Our team dives into the data and builds your financial plan.'],['Recommend','We walk through the plan and the strategy together.'],['Decide','You choose what to put in place, now or down the road.']];
+let ps=0;
+$('proc').innerHTML=P.map(([a,b],i)=>`<button class="st" data-p="${i}"><span class="o"></span><span><b>${a}</b><span>${b}</span></span></button>`).join('');
+$('proc').onclick=e=>{const b=e.target.closest('[data-p]');if(b){ps=+b.dataset.p;render()}};
+$('book').onclick=()=>{const d=$('ndate').value,t=$('ntime').value,nm=$('client').value.trim()||'the client';
+ let when='';if(d){const[y,m,dd]=d.split('-').map(Number);when=new Date(y,m-1,dd).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}
+ if(t){const[h,mi]=t.split(':').map(Number);when+=(when?' at ':'')+((h%12)||12)+(mi?':'+String(mi).padStart(2,'0'):'')+(h<12?' am':' pm')}
+ $('booked').hidden=false;$('booked').textContent=when?`Planning meeting with ${nm}: ${when}.`:'Choose a date for the planning meeting.'};
+{const n=new Date();n.setDate(n.getDate()+7);$('ndate').value=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0')}
+
+/* math */
+const fv=(p,m,r,n)=>{let v=p;for(let i=0;i<n;i++)v=v*(1+r)+m*12;return v};
+const proj=n=>{const g=Math.pow(1.102,n),brk=fv(S.inv,S.save,.082,n),brkPre=fv(S.inv,S.save,.102,n),k=S.k401*g,r=S.roth*g;return{pre:brkPre+k+r,post:brk+k*(1-S.br)+r,rows:[['Brokerage',brkPre,brk],['401(k)',k,k*(1-S.br)],['Roth IRA',r,r]]}};
+const taxDue=()=>{const v=S.vest,a=Math.min(v,1e6),b=Math.max(0,v-1e6),withheld=a*.22+b*.37,owed=v*S.br;return{withheld,owed,due:Math.max(0,owed-withheld)}};
+
+/* growth chart */
+const gs=$('grow');
+const drawGrow=()=>{const W=gs.clientWidth,H=gs.clientHeight;if(!W||!H)return;const n=Math.max(1,S.retire-S.age);
+ const pre=[],post=[];for(let i=0;i<=n;i++){const p=proj(i);pre.push(p.pre);post.push(p.post)}const mx=pre[n]*1.08||1;
+ const L=6,R=W<520?66:84,T=10,B=24,iw=W-L-R,ih=H-T-B,x=i=>L+i/n*iw,y=v=>T+ih-v/mx*ih;
+ const path=a=>a.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join('');
+ const band=path(pre)+post.slice().reverse().map((v,j)=>'L'+x(n-j).toFixed(1)+' '+y(v).toFixed(1)).join('')+'Z';
+ const step=n>20?(W<520?10:5):n>10?(W<520?5:2):1;let ticks='';for(let i=0;i<=n;i+=step)ticks+=`<text x="${x(i)}" y="${H-5}" text-anchor="middle">${S.age+i}</text>`;
+ const grid=[.25,.5,.75,1].map(f=>`<line x1="${L}" x2="${L+iw}" y1="${y(mx*f/1.08)}" y2="${y(mx*f/1.08)}" stroke="#EDEFF2"/>`).join('');
+ gs.innerHTML=`${grid}<path d="${path(post)}L${x(n)} ${T+ih}L${x(0)} ${T+ih}Z" fill="#0B2340"/><path d="${band}" fill="rgba(176,138,46,.3)"/><path d="${path(pre)}" fill="none" stroke="#8E96A1" stroke-width="2"/><line x1="${L}" x2="${L+iw}" y1="${T+ih}" y2="${T+ih}" stroke="#C3C8CF"/>${ticks}<text x="${x(n)+8}" y="${y(pre[n])+4}" style="font-weight:600">${money(pre[n])}</text><text x="${x(n)+8}" y="${Math.max(y(post[n])+4,y(pre[n])+20)}" style="fill:#0B2340;font-weight:600">${money(post[n])}</text>`};
+const ro=new ResizeObserver(drawGrow);ro.observe(gs);
+
+/* render */
+function render(){
+ syncSl();
+ document.querySelectorAll('[data-b]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.b===S.br));
+ const nw=S.held+S.inv+S.k401+S.roth,pc=nw?S.held/nw:0,t=taxDue(),n=Math.max(1,S.retire-S.age),P=proj(n),a=P.pre,b=P.post;
+ let c=0;document.querySelectorAll('.cv').forEach(x=>{const on=!!S.cover[x.dataset.c];c+=on;x.setAttribute('aria-pressed',on)});
+ /* kpis */
+ const set=(k,v,w,col)=>{$('kv_'+k).textContent=v;const m=$('km_'+k);m.style.width=Math.max(0,Math.min(100,w))+'%';m.style.background=col};
+ set('nw',money(nw),nw/(nw+1e6)*100,'#0B2340');set('pc',Math.round(pc*100)+'%',pc*100,'#B08A2E');
+ set('due',money(t.due),t.owed?t.due/t.owed*100:0,'#B08A2E');set('lost',money(a-b),a?(a-b)/a*100:0,'#B08A2E');set('cov',c+' of 8',c/8*100,'#0B2340');
+ $('kl_lost').textContent='Lost to taxes by '+S.retire;$('kv_pc').classList.toggle('gold',pc>=.3);$('kv_due').classList.add('gold');$('kv_lost').classList.add('gold');
+ /* picture */
+ $('nw').textContent=money(nw);
+ $('nwbar').innerHTML=nw?BK.map(([k,l,col])=>{const w=S[k]/nw*100;return`<div style="width:${w}%;background:${col};color:${k==='roth'?'#0B2340':'#fff'}">${w>9?Math.round(w)+'%':''}</div>`}).join(''):'<div style="width:100%;background:var(--rule)"></div>';
+ $('acc').innerHTML=BK.map(([k,l,col,tx])=>`<div class="ac"><span class="t"><i style="background:${col}"></i>${l}</span><b class="num">${money(S[k])}</b><span class="pctl">${nw?Math.round(S[k]/nw*100):0}% of net worth</span><small>${tx}</small></div>`).join('');
+ /* clarity */
+ document.querySelectorAll('.q').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.q===S.q));
+ /* ring */
+ $('covn').textContent=c;const C=2*Math.PI*50;
+ $('ring').innerHTML=`<circle cx="60" cy="60" r="50" fill="none" stroke="#EEF0F3" stroke-width="12"/><circle cx="60" cy="60" r="50" fill="none" stroke="#B08A2E" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C*c/8} ${C}" transform="rotate(-90 60 60)" style="transition:stroke-dasharray .4s"/>`;
+ /* growth */
+ $('gap').textContent=money(a-b);$('fvpre').textContent=money(a);$('fvpost').textContent=money(b);$('ra1').textContent=S.retire;
+ $('keep').innerHTML=['Account','Before taxes','Taxes','You keep'].map(x=>`<div class="h">${x}</div>`).join('')+P.rows.map(([l,x,y])=>`<div>${l}</div><div class="num">${money(x)}</div><div class="num g">${x-y>0?'−'+money(x-y):'$0'}</div><div class="num">${money(y)}</div>`).join('')+`<div class="t">Total</div><div class="num t">${money(a)}</div><div class="num t g">−${money(a-b)}</div><div class="num t">${money(b)}</div>`;
+ drawGrow();
+ /* taxes */
+ const mx=Math.max(t.owed,1);$('due').textContent=full(t.due);$('vestv').textContent=full(S.vest);$('brv').textContent=Math.round(S.br*100)+'%';
+ $('wbars').innerHTML=[['Withheld when RSUs vest',t.withheld,'#8E96A1'],['Owed at a '+Math.round(S.br*100)+'% bracket',t.owed,'#0B2340'],['Gap due at tax time',t.due,'#B08A2E']].map(([l,v,col])=>`<div class="wb"><span class="lbl">${l}</span><b class="num">${full(v)}</b><div class="tr"><div style="width:${v/mx*100}%;background:${col}"></div></div></div>`).join('');
+ $('duenote').textContent=G[S.gate][2];
+ document.querySelectorAll('.gate').forEach(g=>g.setAttribute('aria-pressed',+g.dataset.g===S.gate));
+ /* concentration */
+ const lost=S.held*S.drop/100,h=v=>(nw?v/nw*100:0)+'%';
+ $('loss').textContent=lost?'−'+money(lost):'$0';$('nw0').textContent=money(nw);$('nw1').textContent=money(nw-lost);
+ const rest=BK.slice(1).map(([k,,col])=>`<div style="height:${h(S[k])};background:${col}"></div>`).join('');
+ $('towers').innerHTML=`<div class="tower"><div style="height:${h(S.held)};background:#B08A2E"></div>${rest}<span>Today</span></div><div class="tower"><div class="lossblk" style="height:${h(lost)}"></div><div style="height:${h(S.held-lost)};background:#B08A2E"></div>${rest}<span>After a ${S.drop}% drop</span></div>`;
+ $('tleg').innerHTML=BK.map(([,l,col])=>`<span><i style="background:${col}"></i>${l}</span>`).join('');
+ /* vehicles */
+ $('vgrid').innerHTML=['Account','Tax in','Tax growth','Tax out','Liquidity'].map(x=>`<div class="h">${x}</div>`).join('')+V.map(v=>{const s=v[0]===S.veh?'sel':'dim';return`<div class="n ${s}">${v[0]}</div>`+[v[1],v[2],v[3]].map(([k,l])=>`<div class="c ${s}"><i class="d ${k}"></i><span>${l}</span></div>`).join('')+`<div class="l ${s}">${v[4]}</div>`}).join('');
+ document.querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===S.veh));
+ const sv=V.find(v=>v[0]===S.veh);$('vbal').innerHTML=sv[5]?`<span class="lbl">Client’s ${sv[0]} today</span><b class="num">${money(S[sv[5]])}</b>`:`<span class="lbl">Client’s ${sv[0]} today</span><b class="num" style="color:var(--sil)">None yet</b>`;
+ /* choices */
+ document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.m===S.mkt));
+ $('srcs').innerHTML=SRC.map(([nm,k])=>{let cl='src';if(S.mkt==='up'){if(k==='eq')cl+=' on'}else{if(k==='eq')cl+=' off';if(k==='cv')cl+=' cv'}return`<span class="${cl}">${nm}</span>`}).join('');
+ $('rsay').textContent=S.mkt==='up'?'Market up: withdraw from investments.':'Market down: pause equity withdrawals and draw from cash value.';
+ /* next */
+ document.querySelectorAll('.st').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.p===ps));
+ $('cname').textContent=$('client').value.trim()||'the client';
+ $('sumq').textContent=S.q>=0?Q[S.q]:'Am I on the right path?';
+ $('srows').innerHTML=[['Invested net worth',money(nw)],['In one company',Math.round(pc*100)+'%'],['RSU tax due each April',full(t.due)],['Taxed again when used',money(S.k401)],['Lost to taxes by '+S.retire,money(a-b)],['Areas covered today',c+' of 8']].map(([l,v])=>`<div><span class="lbl">${l}</span><b class="num">${v}</b></div>`).join('');
+}
+$('client').addEventListener('input',render);
+const start=ids.indexOf(location.hash.slice(1));go(start>=0?start:0);
+window.addEventListener('load',()=>window.scrollTo(0,0));
+}
+</script>
+</body>
+</html>
