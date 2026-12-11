@@ -4,235 +4,268 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Equity divesting demo</title>
-<meta name="claude:search" content="An advisor-led interactive demo on divesting concentrated company stock. Sliders set the position, cost basis, tax rates, return and years; three steps show the market risk of holding, the tax cost of selling, and the long-run difference between reinvesting the proceeds in a brokerage account or a variable universal life policy, drawn as a growth chart. White, navy and gold dashboard.">
+<meta name="claude:search" content="An advisor-led demo on divesting concentrated company stock. Three quick questions (birth month and year, company stock value and cost basis, state) feed one picture of money stacks drawn to scale: holding through a drop, the tax to sell, and the proceeds reinvested in brokerage versus a variable universal life policy at a chosen age. White, navy and gold.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500;600;700&display=swap">
 <style>
-/* VOICE work: a private-bank decision console, three moves and one answer
-   IDEA the decision path itself: Hold, Sell, Reinvest, revealed one step at a time
-   PICTURE one large growth chart where each step adds its line: hold after a drop, then brokerage and VUL with the spread between them in gold
-   COLOUR pure white, navy #0B2340, rich gold #B08A2E for the spread and what matters, silver for holding; light only, by brand
-   TYPE EB Garamond for figures and headlines, Inter for labels and controls
-   LAYOUT laptop: inputs left, three step cards across the top of the main area, chart beneath; under 900px everything stacks with the chart before the inputs */
+/* VOICE work: a private-bank decision picture, three moves and one answer
+   IDEA money stacks on one scale, the way a banker sketches it on a napkin: today, hold, sell, reinvest
+   PICTURE six columns drawn to true size; each step lights its columns; gold marks tax and the spread
+   COLOUR pure white, navy #0B2340, rich gold #B08A2E, silver for holding; light only, by brand
+   TYPE EB Garamond for the figures and headline, Inter for labels
+   LAYOUT laptop: slim top bar, headline, the stacks full width, a row of four figures; phone: stacks scroll sideways */
 :root{color-scheme:light;--ink:#0B2340;--char:#2C2C2C;--gold:#B08A2E;--sil:#8E96A1;--sil2:#CDD2D9;--mute:#5B6470;--rule:#E3E6EA;--line:#D3D8DE;--tint:#F5F6F8}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:#fff;color:var(--ink)}
 body{font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3,p{margin:0}
+h1,h2,p{margin:0}
 .serif{font-family:"EB Garamond",Georgia,serif}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<style>
+.ix{position:fixed;inset:0;z-index:50;background:#fff;display:flex;flex-direction:column;overflow-y:auto}
+.ix[hidden]{display:none}
+.ixtop{display:flex;align-items:center;gap:20px;padding:16px clamp(16px,3vw,40px);border-bottom:1px solid var(--rule)}
+.ixtop .mark{font-size:10.5px;font-weight:700;letter-spacing:.2em;white-space:nowrap}
+.ixprog{flex:1;height:3px;background:var(--rule);border-radius:3px;overflow:hidden}
+.ixprog div{height:100%;background:var(--gold);transition:width .4s ease}
+.ixn{font-size:13px;color:var(--mute);white-space:nowrap}
+.ixx{border:1px solid var(--line);background:#fff;border-radius:99px;padding:8px 16px;font-size:13px;min-height:40px}
+.ixbody{flex:1;display:flex;flex-direction:column;justify-content:center;gap:20px;max-width:780px;width:100%;margin:0 auto;padding:32px clamp(16px,3vw,40px) 72px}
+.ixbody.in{animation:ixin .35s ease both}
+@keyframes ixin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+#ixq{font-family:"EB Garamond",Georgia,serif;font-size:clamp(34px,4.2vw,54px);font-weight:500;line-height:1.06;letter-spacing:-.01em;text-wrap:balance;margin:0}
+#ixh{font-size:15px;line-height:1.5;color:var(--mute);margin:0}
+.ixin{font-family:"EB Garamond",Georgia,serif;font-size:clamp(28px,3vw,38px);border:0;border-bottom:1.5px solid var(--line);border-radius:0;padding:6px 0;width:100%;color:var(--ink);background:none;outline:none;font-variant-numeric:tabular-nums}
+.ixin:focus{border-color:var(--gold)}
+.ixgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:24px 32px}
+.ixgrid label,.ixbd label{display:flex;flex-direction:column;gap:2px}
+.ixgrid span,.ixbd span{font-size:13px;color:var(--mute)}
+.ixbd{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.ixbd .m{width:2.6em}.ixbd .y{width:3.6em}
+.ixbd i{font-family:"EB Garamond",serif;font-size:34px;color:var(--sil);font-style:normal;padding-bottom:8px}
+.ixage{font-family:"EB Garamond",serif;font-size:26px;color:var(--gold);padding-bottom:10px;margin-left:8px}
+.ixchips{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.ixchips button{border:1px solid var(--line);background:#fff;border-radius:14px;padding:16px 18px;font-family:"EB Garamond",Georgia,serif;font-size:27px;line-height:1.1;text-align:left;min-height:78px;transition:all .15s}
+.ixchips button small{display:block;font-family:Inter,sans-serif;font-size:12.5px;color:var(--mute);margin-top:4px}
+.ixchips button:hover{border-color:var(--ink)}
+.ixchips button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.ixchips button[aria-pressed=true] small{color:#C9D0DA}
+.ixnav{display:flex;align-items:center;gap:12px;margin-top:6px;flex-wrap:wrap}
+.ixnav .back{border:1px solid var(--line);background:#fff;border-radius:99px;padding:12px 22px;font-size:14px;font-weight:600;min-height:46px}
+.ixnav .back:disabled{opacity:.35}
+.ixnav .fwd{border:0;background:var(--ink);color:#fff;border-radius:99px;padding:12px 28px;font-size:14px;font-weight:600;min-height:46px}
+.ixnav .fwd[hidden]{display:none}
+.ixnav small{font-size:12.5px;color:var(--mute)}
+.ixerr{font-size:13px;color:#8C2F1B;min-height:18px;margin:0}
+.ans{display:flex;flex-direction:column}
+.ans button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;text-align:left;border:0;border-top:1px solid var(--rule);background:none;padding:9px 6px;border-radius:0;align-items:baseline}
+.ans button:hover{background:var(--tint)}
+.ans span{font-size:12px;color:var(--mute)}
+.ans b{font-size:14px;font-weight:600;color:var(--ink);grid-column:1/-1}
+.ans em{font-style:normal;font-size:11.5px;color:var(--gold);grid-row:1;grid-column:2}
+</style>
 </head>
 <body>
-
+<div class="ix" id="ix" hidden role="dialog" aria-modal="true" aria-labelledby="ixq">
+<div class="ixtop"><span class="mark">HEDUM DISTRICT OFFICE</span><div class="ixprog"><div id="ixbar"></div></div><span class="ixn num" id="ixn"></span><button class="ixx" id="ixclose">Close</button></div>
+<div class="ixbody" id="ixbody">
+<h2 id="ixq"></h2>
+<p id="ixh"></p>
+<div id="ixf"></div>
+<p class="ixerr" id="ixerr" aria-live="polite"></p>
+<div class="ixnav"><button class="back" id="ixback">Back</button><button class="fwd" id="ixnext">Continue</button><small id="ixhint">or press Enter</small></div>
+</div>
+</div>
 <style>
 .top{border-bottom:1px solid var(--rule)}
-.topin{max-width:1440px;margin:0 auto;padding:16px clamp(16px,2.4vw,32px);display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.topin{max-width:1360px;margin:0 auto;padding:14px clamp(16px,2.4vw,32px);display:flex;align-items:center;gap:18px;flex-wrap:wrap}
 .mark{font-size:10.5px;font-weight:700;letter-spacing:.2em;white-space:nowrap}
-.ttl{flex:1;display:flex;flex-direction:column}
-.ttl h1{font-family:"EB Garamond",Georgia,serif;font-weight:500;font-size:clamp(24px,2.3vw,30px);line-height:1.1}
-.ttl span{font-size:12.5px;color:var(--mute)}
-.stepper{display:flex;gap:6px;flex-wrap:wrap}
-.stepper button{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;border-radius:99px;padding:8px 16px 8px 8px;font-size:13.5px;font-weight:600;min-height:42px}
+.who{flex:1;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.who b{color:var(--ink);font-weight:600}
+.who button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 12px;font-size:12.5px;min-height:34px}
+.stepper{display:flex;gap:6px}
+.stepper button{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 14px 6px 6px;font-size:13.5px;font-weight:600;min-height:40px}
 .stepper b{width:26px;height:26px;border-radius:50%;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;font-family:"EB Garamond",serif;font-size:15px;font-weight:500}
 .stepper button.done b{border-color:var(--ink)}
 .stepper button.on{background:var(--ink);border-color:var(--ink);color:#fff}
 .stepper button.on b{background:var(--gold);border-color:var(--gold);color:#fff}
-.go{border:0;background:var(--gold);color:#fff;border-radius:99px;padding:10px 20px;font-size:13.5px;font-weight:600;min-height:42px}
+.go{border:0;background:var(--gold);color:#fff;border-radius:99px;padding:10px 22px;font-size:13.5px;font-weight:600;min-height:42px}
 </style>
 <header class="top"><div class="topin">
 <span class="mark">HEDUM DISTRICT OFFICE</span>
-<div class="ttl"><h1>Divesting company stock</h1><span>The risk of doing nothing, the tax to sell, and where the money goes next.</span></div>
+<div class="who" id="who"></div>
 <nav class="stepper" id="stepper" aria-label="Steps"></nav>
-<button class="go" id="nextb">Next step</button>
+<button class="go" id="nextb">Next</button>
 </div></header>
 
 <style>
-.wrap{max-width:1440px;margin:0 auto;display:grid;grid-template-columns:300px minmax(0,1fr);gap:0}
-.inputs{border-right:1px solid var(--rule);padding:22px clamp(16px,2vw,24px);display:flex;flex-direction:column;gap:16px}
-.inputs h2{font-size:12.5px;font-weight:600;color:var(--mute)}
-.grp{display:flex;flex-direction:column;gap:2px;padding-bottom:14px;border-bottom:1px solid var(--rule)}
-.grp .lbl{font-size:11.5px;color:var(--mute);font-weight:600;margin-bottom:2px}
-.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:baseline}
-.sl span{font-size:13px}
-.sl b{font-weight:600;font-size:14px}
-.sl input{grid-column:1/-1;width:100%;-webkit-appearance:none;appearance:none;height:26px;background:transparent}
-.sl input::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(var(--ink),var(--ink)) 0/var(--p,50%) 100% no-repeat,var(--rule)}
-.sl input::-moz-range-track{height:4px;border-radius:4px;background:var(--rule)}
-.sl input::-moz-range-progress{height:4px;border-radius:4px;background:var(--ink)}
-.sl input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid var(--ink);margin-top:-7px}
-.sl input::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:#fff;border:2px solid var(--ink)}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
-.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 11px;font-size:12.5px;min-height:36px}
-.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
-.ghost{border:1px solid var(--line);background:#fff;border-radius:99px;padding:8px 16px;font-size:13px;min-height:40px;align-self:flex-start}
-.note{font-size:11.5px;line-height:1.5;color:var(--mute)}
-</style>
-<div class="wrap">
-<aside class="inputs" aria-label="Client inputs">
-<h2>Client inputs · sample figures</h2>
-<div class="grp"><span class="lbl">The position</span><div id="g1"></div></div>
-<div class="grp"><span class="lbl">Tax on the gain</span><div class="sl" style="margin-bottom:2px"><span>Federal, with 3.8% NIIT</span><b class="num">23.8%</b></div><span class="note" style="margin-top:4px">State</span><div class="chips" id="state"></div></div>
-<div class="grp"><span class="lbl">The market</span><div id="g2"></div></div>
-<div class="grp"><span class="lbl">Annual friction</span><div id="g3"></div></div>
-<button class="ghost" id="reset">Reset to sample</button>
-</aside>
-
-<style>
-.main{padding:22px clamp(16px,2.4vw,32px) 28px;display:flex;flex-direction:column;gap:16px}
-.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.card{border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;background:#fff;transition:opacity .35s,border-color .35s,box-shadow .35s}
-.card.off{opacity:.32}
-.card.cur{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
-.ch{display:flex;align-items:center;gap:10px}
-.ch b{width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;font-family:"EB Garamond",serif;font-size:16px;font-weight:500;flex-shrink:0}
-.ch h3{font-size:15px;font-weight:700}
-.ch span{font-size:12.5px;color:var(--mute);margin-left:auto}
-.big{font-family:"EB Garamond",Georgia,serif;font-size:clamp(32px,3vw,44px);line-height:1;letter-spacing:-.02em}
-.gold{color:var(--gold)}
-.lbl2{font-size:12.5px;color:var(--mute)}
-.rows{display:flex;flex-direction:column;gap:6px;font-size:13px}
-.rows div{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--rule);padding-top:6px}
-.rows b{font-weight:600}
-.split{display:flex;height:14px;border-radius:5px;overflow:hidden;gap:2px}
-.split div{transition:width .35s ease}
-.now{font-family:"EB Garamond",serif;font-size:18px;line-height:1.25;border-top:2px solid var(--gold);padding-top:8px;margin-top:auto}
-.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.duo>div{border-radius:12px;padding:10px 12px;background:var(--tint)}
-.duo>div.v{background:var(--ink);color:#fff}
-.duo>div.v .lbl2{color:#C9D0DA}
-.duo .big{font-size:clamp(26px,2.4vw,34px)}
+.main{max-width:1360px;margin:0 auto;padding:clamp(20px,3vw,36px) clamp(16px,2.4vw,32px) 28px;display:flex;flex-direction:column;gap:20px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap}
+.head h1{font-family:"EB Garamond",Georgia,serif;font-weight:500;font-size:clamp(30px,3.4vw,46px);line-height:1.08;letter-spacing:-.01em;max-width:22em;text-wrap:balance}
+.head h1 em{color:var(--gold);font-style:normal}
+.toggles{display:flex;gap:18px;flex-wrap:wrap}
+.tg{display:flex;flex-direction:column;gap:6px}
+.tg span{font-size:12px;color:var(--mute)}
+.seg{display:flex;border:1px solid var(--line);border-radius:99px;padding:3px;gap:2px}
+.seg button{border:0;background:none;border-radius:99px;padding:7px 14px;font-size:13px;font-weight:600;min-height:36px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.stage{position:relative;border:1px solid var(--line);border-radius:20px;padding:20px clamp(12px,2vw,28px) 16px;overflow-x:auto}
+.cols{display:grid;grid-template-columns:repeat(6,minmax(96px,1fr));gap:clamp(10px,2vw,28px);height:clamp(340px,46vh,460px);align-items:end;min-width:640px;position:relative}
+.col{display:flex;flex-direction:column;justify-content:flex-end;height:100%;transition:opacity .45s ease}
+.col.off{opacity:.12}
+.stack>.val{font-family:"EB Garamond",Georgia,serif;font-size:clamp(20px,2vw,28px)!important;padding-bottom:6px;color:var(--ink)!important;font-weight:400;background:none!important;display:block!important;white-space:nowrap}
+.val{font-family:"EB Garamond",Georgia,serif;font-size:clamp(20px,2vw,28px);line-height:1;text-align:center;margin-bottom:8px}
+.stack{display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:2px}
+.stack>div:nth-child(2){border-radius:8px 8px 0 0}
+.stack>div{flex:none;transition:height .5s cubic-bezier(.3,.7,.2,1);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#fff;overflow:hidden;white-space:nowrap}
+.hatch{background:repeating-linear-gradient(135deg,#fff 0 6px,rgba(176,138,46,.4) 6px 8px)!important;border:1.5px dashed var(--gold);color:var(--gold)!important}
+.base{border-top:1.5px solid var(--ink);margin-top:0}
+.caps{display:grid;grid-template-columns:repeat(6,minmax(96px,1fr));gap:clamp(10px,2vw,28px);min-width:640px;padding-top:10px}
+.cap{display:flex;flex-direction:column;gap:2px;text-align:center;transition:opacity .45s}
+.cap.off{opacity:.25}
+.cap b{font-size:13.5px}
+.cap span{font-size:12px;color:var(--mute);line-height:1.35}
+.grp{display:grid;grid-template-columns:repeat(6,minmax(96px,1fr));gap:clamp(10px,2vw,28px);min-width:640px;margin-bottom:6px}
+.grp div{font-size:11.5px;font-weight:600;color:var(--mute);text-align:center;border-bottom:1px solid var(--rule);padding-bottom:6px}
+.grp div:nth-child(2),.grp div:nth-child(4){grid-column:span 2}
 </style>
 <main class="main">
-<div class="cards">
-<div class="card" id="c1">
-<div class="ch"><b>1</b><h3>Hold</h3><span>The risk of doing nothing</span></div>
-<div><span class="lbl2">If the share price falls <span id="dropl"></span></span><div class="big num gold" id="c1big"></div></div>
-<div class="split" id="c1bar"></div>
-<div class="rows"><div><span>Position today</span><b class="num" id="c1v"></b></div><div><span>After the drop</span><b class="num" id="c1a"></b></div></div>
-<p class="now">One stock carries the whole position. Every drop lands on it in full.</p>
-</div>
-<div class="card" id="c2">
-<div class="ch"><b>2</b><h3>Sell</h3><span>The impact of taxes</span></div>
-<div><span class="lbl2">Tax to sell the full position</span><div class="big num gold" id="c2big"></div></div>
-<div class="split" id="c2bar"></div>
-<div class="rows"><div><span>Gain above cost basis</span><b class="num" id="c2g"></b></div><div><span>Rate on the gain</span><b class="num" id="c2r"></b></div><div><span>Kept to reinvest</span><b class="num" id="c2k"></b></div></div>
-</div>
-<div class="card" id="c3">
-<div class="ch"><b>3</b><h3>Reinvest</h3><span>Where the money goes</span></div>
-<div class="duo"><div><span class="lbl2">Brokerage, year <span class="yrs"></span></span><div class="big num" id="c3b"></div></div><div class="v"><span class="lbl2">VUL, year <span class="yrs"></span></span><div class="big num" id="c3v"></div></div></div>
-<div class="rows"><div><span>Tax drag, brokerage</span><b class="num" id="c3d"></b></div><div><span>Cost of insurance, VUL</span><b class="num" id="c3c"></b></div></div>
-<p class="now"><span class="gold num" id="c3s"></span> more from the spread alone.</p>
-</div>
+<div class="head"><h1 id="headline"></h1>
+<div class="toggles"><div class="tg"><span>If the share price falls</span><div class="seg" id="dropc"></div></div><div class="tg"><span>Look ahead to age</span><div class="seg" id="agec"></div></div></div></div>
+<div class="stage">
+<div class="grp"><div>Today</div><div>1 · Hold</div><div>2 · Sell</div><div>3 · Reinvest</div></div>
+<div class="cols" id="cols"></div>
+<div class="base" style="min-width:640px"></div>
+<div class="caps" id="caps"></div>
 </div>
 
 <style>
-.chart{border:1px solid var(--line);border-radius:16px;padding:18px 20px;display:flex;flex-direction:column;gap:10px}
-.chead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
-.chead h2{font-family:"EB Garamond",Georgia,serif;font-weight:500;font-size:clamp(22px,2vw,28px);line-height:1.15}
-.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--mute)}
-.legend span{transition:opacity .3s}
-.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:7px;vertical-align:3px}
-.fig{position:relative;min-height:330px}
-.fig>svg{position:absolute;inset:0;width:100%;height:100%}
-.fig svg text{font-family:Inter,sans-serif;font-size:12px;fill:var(--mute);paint-order:stroke;stroke:#fff;stroke-width:4px}
-.ln{transition:opacity .4s}
-@media(max-width:900px){.wrap{grid-template-columns:1fr}.inputs{border-right:0;border-top:1px solid var(--rule);order:2}.cards{grid-template-columns:1fr}.ttl{flex-basis:100%;order:3}}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.fg{padding:14px 18px;border-left:1px solid var(--rule);display:flex;flex-direction:column;gap:4px;transition:opacity .45s}
+.fg:first-child{border-left:0}
+.fg.off{opacity:.25}
+.fg span{font-size:12px;color:var(--mute)}
+.fg b{font-family:"EB Garamond",Georgia,serif;font-weight:500;font-size:clamp(28px,2.8vw,40px);line-height:1}
+.fg.hi{background:var(--ink);color:#fff}
+.fg.hi span{color:#C9D0DA}
+.fg.hi b{color:#E0C27A}
+.note{font-size:11.5px;line-height:1.55;color:var(--mute)}
+@media(max-width:760px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.fg:nth-child(3){border-left:0}.fg{border-top:1px solid var(--rule)}.topin .who{order:3;flex-basis:100%}}
 </style>
-<section class="chart">
-<div class="chead"><h2 id="headline"></h2><div class="legend" id="legend"></div></div>
-<div class="fig"><svg id="svg" role="img" aria-label="Wealth over time: hold, brokerage and VUL"></svg></div>
-<p class="note">Hypothetical. Hold: the share price falls once, then grows at the gross return; shown after paying tax on the gain if sold in the final year, and still concentrated in one stock. Brokerage and VUL: the proceeds after tax, growing at the gross return less tax drag or less cost of insurance. Rate spread only; leaves out surrender charges, other policy expenses and loan interest. Costs are front-loaded: 10 years is the minimum break-even, 15–20 years the target window. VUL funding is limited by IRS rules and is often spread over several years. VUL is permanent life insurance whose cash value goes into market-based sub-accounts the client chooses; values are not guaranteed. Northwestern Mutual and its financial representatives do not give legal or tax advice.</p>
-</section>
+<div class="figs" id="figs"></div>
+<p class="note">Hypothetical, using these assumptions: 7% gross return each year; federal tax on the gain of 23.8% (20% long-term rate plus 3.8% NIIT) for households earning $500K or more, plus the state chosen; brokerage loses 1.75% a year to tax drag; the VUL loses 0.45% a year to cost of insurance. Hold: the share price falls once, then grows at the gross return, taxed if sold at the age shown, and stays in one stock. Rate spread only; leaves out surrender charges, other policy expenses and loan interest. Costs are front-loaded: 10 years is the minimum break-even, 15–20 years the target window. VUL funding is limited by IRS rules and is often spread over several years. VUL is permanent life insurance whose cash value goes into market-based sub-accounts the client chooses; values are not guaranteed. Northwestern Mutual and its financial representatives do not give legal or tax advice.</p>
 </main>
-</div>
 
 <script>
 {
 const $=id=>document.getElementById(id);
-const SAMPLE={val:1000000,basis:30,g:7,yrs:20,drop:30,drag:1.75,coi:.45,st:.099};
-const S=Object.assign({},SAMPLE,{stage:1});
 const money=v=>{const a=Math.abs(v),s=v<0?'−':'';if(a>=1e6)return s+'$'+(a/1e6).toFixed(a>=1e7?1:2)+'M';if(a>=1e4)return s+'$'+Math.round(a/1e3)+'K';return s+'$'+Math.round(a).toLocaleString('en-US')};
 const full=v=>'$'+Math.round(v).toLocaleString('en-US');
-const pct=v=>(+v.toFixed(2))+'%';
-const FED=.238;
+const SAMPLE={bm:4,by:1984,val:1000000,basisAmt:300000,st:.099,drop:30,until:65};
+const S=Object.assign({},SAMPLE,{stage:1});
+const G=.07,DRAG=.0175,COI=.0045,FED=.238;
+const STN={0:'No state tax',0.099:'Oregon',0.133:'California'};
 
-const SL={
- val:['Company stock today',100000,5000000,50000,full],
- basis:['Cost basis, % of value',0,100,5,v=>v+'%'],
- drop:['Share price falls',0,70,5,v=>v+'%'],
- g:['Gross return each year',3,10,.5,v=>v+'%'],
- yrs:['Years',5,30,1,v=>v],
- drag:['Tax drag, brokerage',.5,3,.05,pct],
- coi:['Cost of insurance, VUL',.2,1,.05,pct]};
-const mk=(host,keys)=>{$(host).innerHTML=keys.map(k=>{const[l,mn,mx,st]=SL[k];return`<label class="sl"><span>${l}</span><b class="num" id="v_${k}"></b><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${S[k]}" aria-label="${l}"></label>`}).join('');
- $(host).addEventListener('input',e=>{const k=e.target.dataset.k;if(k){S[k]=+e.target.value;render()}})};
-mk('g1',['val','basis','drop']);mk('g2',['g','yrs']);mk('g3',['drag','coi']);
-const ST=[[0,'None'],[.099,'Oregon 9.9%'],[.133,'California 13.3%']];
-$('state').innerHTML=ST.map(([v,l])=>`<button class="chip" data-s="${v}">${l}</button>`).join('');
-$('state').onclick=e=>{const b=e.target.closest('[data-s]');if(b){S.st=+b.dataset.s;render()}};
-$('reset').onclick=()=>{Object.assign(S,SAMPLE);render()};
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const ageFrom=(m,y)=>{const n=new Date();return n.getFullYear()-y-((n.getMonth()+1)<m?1:0)};
+const parseMoney=t=>{const s=String(t).toLowerCase().replace(/[$,\s]/g,'');const m=s.match(/^(\d*\.?\d+)([km]?)$/);if(!m)return null;return Math.round(parseFloat(m[1])*(m[2]==='k'?1e3:m[2]==='m'?1e6:1))};
+const escA=t=>String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+const first=n=>(String(n).trim().split(/\s+/)[0]||'the client');
+const Intake=o=>{
+ let i=0;
+ const val=(q,k)=>q.kind==='money'||(q.fields&&q.fields.find(f=>f[0]===k&&f[2]!=='age'))?full(S[k]):S[k];
+ const html=q=>{
+  if(q.type==='text')return`<input class="ixin" id="ixt" value="${escA(S[q.k])}" autocomplete="off" aria-label="${escA(q.ph||'Answer')}">`;
+  if(q.type==='birth'){const yr=new Date().getFullYear();return`<div class="ixbd"><label><span>Month</span><input class="ixin m" id="ixm" inputmode="numeric" maxlength="2" value="${String(S.bm).padStart(2,'0')}" aria-label="Birth month"></label><i>/</i><label><span>Year</span><input class="ixin y" id="ixy" inputmode="numeric" maxlength="4" value="${S.by}" aria-label="Birth year"></label><b class="ixage num" id="ixage"></b></div>`}
+  if(q.type==='chips'){const op=typeof q.opts==='function'?q.opts():q.opts;return`<div class="ixchips">${op.map(([v,l,s])=>`<button data-v="${v}" aria-pressed="${S[q.k]==v}">${l}${s?`<small>${s}</small>`:''}</button>`).join('')}</div>`}
+  return`<div class="ixgrid">${q.fields.map(([k,l,kind])=>`<label><span>${l}</span><input class="ixin" data-k="${k}" data-kind="${kind||'money'}" inputmode="${kind==='age'||kind==='num'?'numeric':'decimal'}" value="${kind==='age'||kind==='num'?S[k]:full(S[k])}" autocomplete="off"></label>`).join('')}</div>`};
+ const err=t=>{$('ixerr').textContent=t||''};
+ const ageTxt=()=>{const m=+$('ixm').value,y=+$('ixy').value,yr=new Date().getFullYear();$('ixage').textContent=(m>=1&&m<=12&&y>1930&&y<=yr-18)?'Age '+ageFrom(m,y):''};
+ const bind=q=>{
+  const f=$('ixf');
+  if(q.type==='text')$('ixt').oninput=e=>{S[q.k]=e.target.value;o.change()};
+  if(q.type==='birth'){const m=$('ixm'),y=$('ixy');
+   m.oninput=()=>{m.value=m.value.replace(/\D/g,'');if(m.value.length===2||(+m.value>1&&m.value.length===1)){if(m.value.length===1)m.value='0'+m.value;y.focus();y.select()}ageTxt()};
+   y.oninput=()=>{y.value=y.value.replace(/\D/g,'');ageTxt()};ageTxt()}
+  if(q.type==='chips')f.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{S[q.k]=isNaN(+b.dataset.v)?b.dataset.v:+b.dataset.v;q.set&&q.set(S[q.k]);o.change();f.querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b));setTimeout(next,170)});
+  f.querySelectorAll('[data-k]').forEach(inp=>{const k=inp.dataset.k,kind=inp.dataset.kind;
+   inp.onfocus=()=>inp.select();
+   inp.oninput=()=>{const v=kind==='money'?parseMoney(inp.value):parseInt(inp.value,10);if(v!==null&&!isNaN(v)){S[k]=v;o.change();err('')}};
+   inp.onblur=()=>{if(kind==='money')inp.value=full(S[k])}});
+ };
+ const check=q=>{
+  if(q.type==='birth'){const m=+$('ixm').value,y=+$('ixy').value,yr=new Date().getFullYear();if(!(m>=1&&m<=12))return'Enter the birth month as 1 to 12.';if(!(y>1930&&y<=yr-18))return'Enter a four-digit birth year.';S.bm=m;S.by=y;o.change()}
+  if(q.type==='text'&&!String(S[q.k]).trim())return'Enter a name to continue.';
+  if(q.check){const e=q.check();if(e)return e}
+  return''};
+ const show=k=>{i=Math.max(0,Math.min(o.qs.length-1,k));const q=o.qs[i];
+  $('ixn').textContent=`${i+1} of ${o.qs.length}`;$('ixbar').style.width=((i+1)/o.qs.length*100)+'%';
+  $('ixq').textContent=typeof q.t==='function'?q.t():q.t;$('ixh').textContent=(typeof q.h==='function'?q.h():q.h)||'';
+  $('ixf').innerHTML=html(q);err('');bind(q);
+  $('ixback').disabled=i===0;$('ixnext').hidden=q.type==='chips';$('ixnext').textContent=i===o.qs.length-1?o.last:'Continue';$('ixhint').textContent=q.type==='chips'?'Choose one to continue':'or press Enter';
+  const b=$('ixbody');b.classList.remove('in');void b.offsetWidth;b.classList.add('in');
+  const fo=$('ixf').querySelector('input,[aria-pressed=true],button');if(fo){fo.focus({preventScroll:true});if(fo.select)fo.select()}};
+ const next=()=>{const q=o.qs[i],e=check(q);if(e){err(e);return}if(i===o.qs.length-1){close();o.done()}else show(i+1)};
+ const open=k=>{$('ix').hidden=false;document.body.style.overflow='hidden';show(k||0)};
+ const close=()=>{$('ix').hidden=true;document.body.style.overflow='';o.change()};
+ $('ixnext').onclick=next;$('ixback').onclick=()=>show(i-1);$('ixclose').onclick=()=>{close();o.closed&&o.closed()};
+ $('ix').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.target.closest('.ixchips')&&!e.target.closest('.ixnav')){e.preventDefault();next()}if(e.key==='Escape'){close();o.closed&&o.closed()}});
+ return{open,close,isOpen:()=>!$('ix').hidden};
+};
+const answers=(host,rows,ix)=>{$(host).innerHTML=rows.map(([l,f,q],n)=>`<button data-q="${q}"><span>${l}</span><em>Edit</em><b class="num"></b></button>`).join('');
+ const bs=[...$(host).children];bs.forEach(b=>b.onclick=()=>ix.open(+b.dataset.q));
+ return()=>bs.forEach((b,n)=>{b.querySelector('b').textContent=rows[n][1]()})};
 
+const ix=Intake({last:'Show the picture',change:()=>render(),done:()=>{S.stage=1;render()},
+ qs:[
+ {t:'When was the client born?',h:'Month and year. The picture looks ahead from today’s age.',type:'birth'},
+ {t:'What is the company stock worth, and what was paid for it?',h:'Cost basis is the value when the shares vested or were bought. Type 1.2m or 300k.',type:'fields',fields:[['val','Company stock today'],['basisAmt','Cost basis']],check:()=>S.basisAmt>S.val?'Cost basis is usually below today’s value. Check the figures.':''},
+ {t:'Which state does the client file in?',h:'Federal tax on the gain is set at 23.8% for households earning $500K or more.',type:'chips',k:'st',opts:[[0,'No state tax','Washington, Nevada, Texas'],[0.099,'Oregon','Up to 9.9%'],[0.133,'California','Up to 13.3%']]}
+ ]});
+
+/* top bar */
+$('who').innerHTML='<span id="whot"></span><button id="edit">Edit answers</button>';
+$('edit').onclick=()=>ix.open(0);
 const STEPS=['Hold','Sell','Reinvest'];
 $('stepper').innerHTML=STEPS.map((n,i)=>`<button data-i="${i+1}"><b>${i+1}</b>${n}</button>`).join('');
 $('stepper').onclick=e=>{const b=e.target.closest('[data-i]');if(b){S.stage=+b.dataset.i;render()}};
 $('nextb').onclick=()=>{S.stage=S.stage>=3?1:S.stage+1;render()};
-document.addEventListener('keydown',e=>{if(e.target.type==='range')return;if(e.key==='ArrowRight'&&S.stage<3){S.stage++;render()}if(e.key==='ArrowLeft'&&S.stage>1){S.stage--;render()}});
+document.addEventListener('keydown',e=>{if(ix.isOpen())return;if(e.key==='ArrowRight'&&S.stage<3){S.stage++;render()}if(e.key==='ArrowLeft'&&S.stage>1){S.stage--;render()}});
+const seg=(host,k,opts,fmt)=>{$(host).innerHTML=opts.map(v=>`<button data-v="${v}">${fmt(v)}</button>`).join('');$(host).onclick=e=>{const b=e.target.closest('[data-v]');if(b){S[k]=+b.dataset.v;render()}}};
+seg('dropc','drop',[20,30,50],v=>v+'%');seg('agec','until',[60,65,70],v=>v);
 
-const calc=()=>{const V=S.val,basis=V*S.basis/100,rate=FED+S.st,g=S.g/100,n=S.yrs;
- const gain=Math.max(0,V-basis),tax=gain*rate,net=V-tax,after=V*(1-S.drop/100);
- const hold=i=>{const x=after*Math.pow(1+g,i);return x-Math.max(0,x-basis)*rate};
- const brk=i=>net*Math.pow(1+g-S.drag/100,i),vul=i=>net*Math.pow(1+g-S.coi/100,i);
- return{V,basis,rate,gain,tax,net,after,hold,brk,vul,n}};
-
-const svg=$('svg');
-const draw=()=>{const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;const c=calc(),n=c.n;
- const L=8,R=W<560?72:96,T=12,B=26,iw=W-L-R,ih=H-T-B;
- const mx=Math.max(c.vul(n),c.hold(n),c.V)*1.08,x=i=>L+i/n*iw,y=v=>T+ih-v/mx*ih;
- const pts=f=>Array.from({length:n+1},(_,i)=>f(i));
- const path=a=>a.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join('');
- const hb=pts(c.hold),bb=pts(c.brk),vb=pts(c.vul);
- const band=path(vb)+bb.slice().reverse().map((v,j)=>'L'+x(n-j).toFixed(1)+' '+y(v).toFixed(1)).join('')+'Z';
- const s2=S.stage>=2,s3=S.stage>=3;
- const step=n>20?(W<560?10:5):n>10?(W<560?5:2):1;let ticks='';for(let i=0;i<=n;i+=step)ticks+=`<text x="${x(i)}" y="${H-6}" text-anchor="${i===0?'start':'middle'}">${i===0?'Today':'Yr '+i}</text>`;
- const grid=[.25,.5,.75,1].map(f=>`<line x1="${L}" x2="${L+iw}" y1="${y(mx*f/1.08)}" y2="${y(mx*f/1.08)}" stroke="#EDEFF2"/>`).join('');
- /* end labels kept apart */
- const lab=[];if(s3){lab.push([y(vb[n]),money(vb[n]),'#0B2340']);lab.push([y(bb[n]),money(bb[n]),'#5B6470'])}lab.push([y(hb[n]),money(hb[n]),'#8E96A1']);
- lab.sort((a,b)=>a[0]-b[0]);for(let i=1;i<lab.length;i++)if(lab[i][0]-lab[i-1][0]<18)lab[i][0]=lab[i-1][0]+18;
- const today=`<circle cx="${x(0)}" cy="${y(c.V)}" r="5" fill="#0B2340"/><text x="${x(0)+10}" y="${y(c.V)-8}" style="fill:#0B2340;font-weight:600">${money(c.V)} today${s2?'':''}</text>${s2?`<text x="${x(0)+10}" y="${y(c.V)-26}" style="fill:#B08A2E;font-weight:600">−${money(c.tax)} tax to sell</text>`:''}`;
- const taxdrop=s2?`<line x1="${x(0)}" x2="${x(0)}" y1="${y(c.V)}" y2="${y(c.net)}" stroke="#B08A2E" stroke-width="3"/>`:'';
- svg.innerHTML=`${grid}<line x1="${L}" x2="${L+iw}" y1="${T+ih}" y2="${T+ih}" stroke="#C3C8CF"/>${ticks}
- <path class="ln" d="${band}" fill="rgba(176,138,46,.28)" opacity="${s3?1:0}"/>
- <path class="ln" d="${path(bb)}" fill="none" stroke="#5B6470" stroke-width="2.5" opacity="${s3?1:0}"/>
- <path class="ln" d="${path(vb)}" fill="none" stroke="#0B2340" stroke-width="3" opacity="${s3?1:0}"/>
- <path d="M${x(0)} ${y(c.V)}L${x(0)} ${y(hb[0])}" stroke="#8E96A1" stroke-width="2" stroke-dasharray="3 4"/>
- <path d="${path(hb)}" fill="none" stroke="#8E96A1" stroke-width="2.5" stroke-dasharray="7 5"/>
- ${today}${taxdrop}${lab.map(([yy,t,col])=>`<text x="${x(n)+8}" y="${yy+4}" style="fill:${col};font-weight:600">${t}</text>`).join('')}`};
-const ro=new ResizeObserver(draw);ro.observe(svg);
+const calc=()=>{const age=ageFrom(S.bm,S.by),n=Math.max(1,S.until-age),V=S.val,basis=Math.min(S.basisAmt,V),rate=FED+S.st;
+ const gain=V-basis,tax=gain*rate,net=V-tax,after=V*(1-S.drop/100),hgross=after*Math.pow(1+G,n),hold=hgross-Math.max(0,hgross-basis)*rate;
+ const brk=net*Math.pow(1+G-DRAG,n),vul=net*Math.pow(1+G-COI,n);return{age,n,V,basis,rate,gain,tax,net,after,hold,brk,vul}};
 
 function render(){
- document.querySelectorAll('.sl input').forEach(r=>{const k=r.dataset.k;if(+r.value!==S[k])r.value=S[k];const[,mn,mx,,f]=SL[k];r.style.setProperty('--p',((S[k]-mn)/(mx-mn)*100)+'%');$('v_'+k).textContent=f(S[k])});
- document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===S.st));
- const c=calc(),n=c.n;
- [...$('stepper').children].forEach((b,i)=>{b.classList.toggle('on',i+1===S.stage);b.classList.toggle('done',i+1<=S.stage)});
- $('nextb').textContent=S.stage>=3?'Start over':'Next step';
- ['c1','c2','c3'].forEach((id,i)=>{$(id).classList.toggle('off',i+1>S.stage);$(id).classList.toggle('cur',i+1===S.stage)});
+ const c=calc(),st=S.stage;
+ document.querySelectorAll('#dropc [data-v]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===S.drop));
+ document.querySelectorAll('#agec [data-v]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===S.until));
+ [...$('stepper').children].forEach((b,i)=>{b.classList.toggle('on',i+1===st);b.classList.toggle('done',i+1<=st)});
+ $('nextb').textContent=st>=3?'Start over':'Next';
+ $('whot').innerHTML=`Age <b>${c.age}</b> · <b>${full(c.V)}</b> company stock · basis <b>${full(c.basis)}</b> · <b>${STN[S.st]}</b>`;
+ const mx=Math.max(c.V,c.vul,c.hold)*1.16,h=v=>(v/mx*100).toFixed(2)+'%';
  const lost=c.V-c.after;
- $('dropl').textContent=S.drop+'%';$('c1big').textContent=lost?'−'+money(lost):'$0';$('c1v').textContent=full(c.V);$('c1a').textContent=full(c.after);
- $('c1bar').innerHTML=`<div style="width:${100-S.drop}%;background:var(--ink)"></div><div style="width:${S.drop}%;background:repeating-linear-gradient(135deg,#fff 0 4px,rgba(176,138,46,.5) 4px 6px);border:1px dashed var(--gold);border-radius:4px"></div>`;
- $('c2big').textContent='−'+money(c.tax);$('c2g').textContent=full(c.gain);$('c2r').textContent=(c.rate*100).toFixed(1)+'%';$('c2k').textContent=full(c.net);
- $('c2bar').innerHTML=`<div style="width:${c.net/c.V*100}%;background:var(--ink)"></div><div style="width:${c.tax/c.V*100}%;background:var(--gold)"></div>`;
- document.querySelectorAll('.yrs').forEach(e=>e.textContent=n);
- const b=c.brk(n),v=c.vul(n);$('c3b').textContent=money(b);$('c3v').textContent=money(v);$('c3d').textContent=pct(S.drag);$('c3c').textContent=pct(S.coi);$('c3s').textContent=money(v-b);
- const hn=c.hold(n);
- $('headline').textContent=S.stage===1?`Holding: ${money(hn)} in year ${n}, still in one stock.`:S.stage===2?`Selling costs ${money(c.tax)} in tax today. ${money(c.net)} goes to work.`:`The same ${money(c.net)} grows to ${money(v)} in a VUL and ${money(b)} in brokerage.`;
- $('legend').innerHTML=`<span><i style="background:#8E96A1"></i>Hold after a ${S.drop}% drop, after tax</span><span style="opacity:${S.stage>=3?1:.3}"><i style="background:#5B6470"></i>Sell, then brokerage</span><span style="opacity:${S.stage>=3?1:.3}"><i style="background:#0B2340"></i>Sell, then VUL</span><span style="opacity:${S.stage>=3?1:.3}"><i style="background:rgba(176,138,46,.5);height:9px"></i>The spread</span>`;
- draw();
+ const COL=[
+  {on:1,val:money(c.V),segs:[[c.V,'#0B2340','']],cap:['Company stock','Today, in one stock']},
+  {on:1,val:money(c.after),segs:[[lost,'hatch','−'+money(lost)],[c.after,'#8E96A1','']],cap:['If it falls '+S.drop+'%','The drop lands in full']},
+  {on:1,val:money(c.hold),segs:[[c.hold,'#8E96A1','']],cap:['Hold to '+S.until,'After the drop, taxed if sold']},
+  {on:2,val:money(c.net),segs:[[c.tax,'#B08A2E','−'+money(c.tax)],[c.net,'#0B2340','']],cap:['Sell today','Tax on the gain, then the rest goes to work']},
+  {on:3,val:money(c.brk),segs:[[c.brk,'#5B6470','']],cap:['Brokerage at '+S.until,'Loses 1.75% a year to tax drag']},
+  {on:3,val:money(c.vul),segs:[[c.vul-c.brk,'#B08A2E','+'+money(c.vul-c.brk)],[c.brk,'#0B2340','']],cap:['VUL at '+S.until,'Loses 0.45% a year to cost of insurance']}];
+ $('cols').innerHTML=COL.map(k=>`<div class="col ${st>=k.on?'':'off'}"><div class="stack"><div class="val num">${k.val}</div>${k.segs.map(([v,col,t])=>`<div class="${col==='hatch'?'hatch':''}" style="height:${h(Math.max(0,v))};${col!=='hatch'?'background:'+col:''}">${v/mx>.07?t:''}</div>`).join('')}</div></div>`).join('');
+ $('caps').innerHTML=COL.map(k=>`<div class="cap ${st>=k.on?'':'off'}"><b>${k.cap[0]}</b><span>${k.cap[1]}</span></div>`).join('');
+ const F=[[1,'Lost if it falls '+S.drop+'%','−'+money(lost)],[2,'Tax to sell today','−'+money(c.tax)],[3,'VUL at '+S.until,money(c.vul)],[3,'More than brokerage',money(c.vul-c.brk)]];
+ $('figs').innerHTML=F.map(([on,l,v],i)=>`<div class="fg ${st>=on?'':'off'} ${i===3&&st>=3?'hi':''}"><span>${l}</span><b class="num">${v}</b></div>`).join('');
+ $('headline').innerHTML=st===1?`Holding keeps everything in one stock. A ${S.drop}% drop costs <em>${money(lost)}</em> today.`:st===2?`Selling costs <em>${money(c.tax)}</em> in tax. <em>${money(c.net)}</em> goes to work.`:`The same ${money(c.net)} reaches <em>${money(c.vul)}</em> in a VUL by ${S.until}, ${money(c.vul-c.brk)} more than brokerage.`;
 }
 render();
+ix.open(0);
 }
 </script>
 </body>

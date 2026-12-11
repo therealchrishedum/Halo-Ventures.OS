@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Client planning demo</title>
-<meta name="claude:search" content="An advisor-led interactive demo of a full financial plan for people who work at public tech companies. The advisor enters the client's income, RSU vests, company stock, brokerage, 401(k) and Roth IRA balances and savings with sliders, then steps through ten screens: clarity questions, coverage of a portfolio versus a plan, growth before and after taxes, RSU withholding, single-stock concentration, account types, down-market income and the planning process. White page, navy and gold, serif headlines.">
+<meta name="claude:search" content="An advisor-led interactive demo of a full financial plan for people who work at public tech companies. The advisor answers a short series of questions: name, birth month and year, household income, RSU vests, company stock, brokerage, 401(k) and Roth IRA balances, savings and target age, then steps through ten screens: clarity questions, coverage of a portfolio versus a plan, growth before and after taxes, RSU withholding, single-stock concentration, account types, down-market income and the planning process. White page, navy and gold, serif headlines.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@400;500;600;700&display=swap">
 <style>
@@ -25,8 +25,61 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<style>
+.ix{position:fixed;inset:0;z-index:50;background:#fff;display:flex;flex-direction:column;overflow-y:auto}
+.ix[hidden]{display:none}
+.ixtop{display:flex;align-items:center;gap:20px;padding:16px clamp(16px,3vw,40px);border-bottom:1px solid var(--rule)}
+.ixtop .mark{font-size:10.5px;font-weight:700;letter-spacing:.2em;white-space:nowrap}
+.ixprog{flex:1;height:3px;background:var(--rule);border-radius:3px;overflow:hidden}
+.ixprog div{height:100%;background:var(--gold);transition:width .4s ease}
+.ixn{font-size:13px;color:var(--mute);white-space:nowrap}
+.ixx{border:1px solid var(--line);background:#fff;border-radius:99px;padding:8px 16px;font-size:13px;min-height:40px}
+.ixbody{flex:1;display:flex;flex-direction:column;justify-content:center;gap:20px;max-width:780px;width:100%;margin:0 auto;padding:32px clamp(16px,3vw,40px) 72px}
+.ixbody.in{animation:ixin .35s ease both}
+@keyframes ixin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+#ixq{font-family:"EB Garamond",Georgia,serif;font-size:clamp(34px,4.2vw,54px);font-weight:500;line-height:1.06;letter-spacing:-.01em;text-wrap:balance;margin:0}
+#ixh{font-size:15px;line-height:1.5;color:var(--mute);margin:0}
+.ixin{font-family:"EB Garamond",Georgia,serif;font-size:clamp(28px,3vw,38px);border:0;border-bottom:1.5px solid var(--line);border-radius:0;padding:6px 0;width:100%;color:var(--ink);background:none;outline:none;font-variant-numeric:tabular-nums}
+.ixin:focus{border-color:var(--gold)}
+.ixgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:24px 32px}
+.ixgrid label,.ixbd label{display:flex;flex-direction:column;gap:2px}
+.ixgrid span,.ixbd span{font-size:13px;color:var(--mute)}
+.ixbd{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.ixbd .m{width:2.6em}.ixbd .y{width:3.6em}
+.ixbd i{font-family:"EB Garamond",serif;font-size:34px;color:var(--sil);font-style:normal;padding-bottom:8px}
+.ixage{font-family:"EB Garamond",serif;font-size:26px;color:var(--gold);padding-bottom:10px;margin-left:8px}
+.ixchips{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.ixchips button{border:1px solid var(--line);background:#fff;border-radius:14px;padding:16px 18px;font-family:"EB Garamond",Georgia,serif;font-size:27px;line-height:1.1;text-align:left;min-height:78px;transition:all .15s}
+.ixchips button small{display:block;font-family:Inter,sans-serif;font-size:12.5px;color:var(--mute);margin-top:4px}
+.ixchips button:hover{border-color:var(--ink)}
+.ixchips button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.ixchips button[aria-pressed=true] small{color:#C9D0DA}
+.ixnav{display:flex;align-items:center;gap:12px;margin-top:6px;flex-wrap:wrap}
+.ixnav .back{border:1px solid var(--line);background:#fff;border-radius:99px;padding:12px 22px;font-size:14px;font-weight:600;min-height:46px}
+.ixnav .back:disabled{opacity:.35}
+.ixnav .fwd{border:0;background:var(--ink);color:#fff;border-radius:99px;padding:12px 28px;font-size:14px;font-weight:600;min-height:46px}
+.ixnav .fwd[hidden]{display:none}
+.ixnav small{font-size:12.5px;color:var(--mute)}
+.ixerr{font-size:13px;color:#8C2F1B;min-height:18px;margin:0}
+.ans{display:flex;flex-direction:column}
+.ans button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;text-align:left;border:0;border-top:1px solid var(--rule);background:none;padding:9px 6px;border-radius:0;align-items:baseline}
+.ans button:hover{background:var(--tint)}
+.ans span{font-size:12px;color:var(--mute)}
+.ans b{font-size:14px;font-weight:600;color:var(--ink);grid-column:1/-1}
+.ans em{font-style:normal;font-size:11.5px;color:var(--gold);grid-row:1;grid-column:2}
+</style>
 </head>
 <body>
+<div class="ix" id="ix" hidden role="dialog" aria-modal="true" aria-labelledby="ixq">
+<div class="ixtop"><span class="mark">HEDUM DISTRICT OFFICE</span><div class="ixprog"><div id="ixbar"></div></div><span class="ixn num" id="ixn"></span><button class="ixx" id="ixclose">Close</button></div>
+<div class="ixbody" id="ixbody">
+<h2 id="ixq"></h2>
+<p id="ixh"></p>
+<div id="ixf"></div>
+<p class="ixerr" id="ixerr" aria-live="polite"></p>
+<div class="ixnav"><button class="back" id="ixback">Back</button><button class="fwd" id="ixnext">Continue</button><small id="ixhint">or press Enter</small></div>
+</div>
+</div>
 
 <style>
 .top{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--rule)}
@@ -74,10 +127,9 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 <h2>Keep more of what you earn.<em>Do more of what you love.</em></h2>
 <p class="lede">We help clients make sense of a complicated financial world so they can reach their important goals, now and in the future.</p>
 <div class="fields">
-<label class="fld"><span class="lbl">Prepared for</span><input id="client" value="Jordan Ellis" autocomplete="off"></label>
 <label class="fld"><span class="lbl">Your advisor</span><input id="advisor" value="Chris Hedum" autocomplete="off"></label>
 </div>
-<div><button class="go" data-next>Begin</button></div>
+<div><button class="go" id="begin">Begin</button></div>
 </div>
 <div class="cover">
 <div class="coverrow"><span class="serif cw">Protect</span><span class="lbl">Insurance and estate planning.</span></div>
@@ -87,7 +139,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 </div>
 </section>
 <style>
-.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:6px}
+.fields{display:grid;grid-template-columns:minmax(0,1fr);max-width:320px;gap:14px;margin-top:6px}
 .fld{display:flex;flex-direction:column;gap:6px}
 .fld input{font:16px Inter,sans-serif;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:46px;background:#fff}
 .go{border:0;background:var(--ink);color:#fff;border-radius:99px;padding:14px 30px;font-size:15px;font-weight:600;min-height:48px}
@@ -122,9 +174,8 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 <section class="ch" id="picture" data-name="Your picture">
 <div class="side">
 <h2>Where you are now.</h2>
-<p class="lede" style="margin-top:10px">Wherever you are today is where we start. Move each figure with the client.</p>
-<div id="sliders" class="sliders"></div>
-<p class="note">Sample client figures. Reset any time.</p>
+<p class="lede" style="margin-top:10px">Wherever you are today is where we start. Every figure comes from the client’s answers.</p>
+<div class="ans" id="ans"></div>
 </div>
 <div class="side">
 <div class="panel">
@@ -137,8 +188,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 <div class="panel"><span class="lbl">In one company</span><div class="big num gold" id="pct"></div></div>
 <div class="panel"><span class="lbl">Taxed again when used</span><div class="big num" id="taxlater"></div></div>
 </div>
-<div class="panel"><span class="lbl">Federal tax bracket</span><div class="chips" id="brk" style="margin-top:10px"></div></div>
-<button class="ghost" id="reset">Reset to sample</button>
+<div class="row2"><button class="go" id="editall">Edit answers</button><button class="ghost" id="reset">Reset to sample</button></div>
 </div>
 </section>
 <style>
@@ -156,6 +206,8 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .legend{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:13px;color:var(--mute)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:-1px}
 .duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.row2{display:flex;gap:10px;flex-wrap:wrap}
+#ans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}
 .ghost{align-self:flex-start;border:1px solid var(--line);background:#fff;border-radius:99px;padding:10px 18px;font-size:14px;min-height:44px}
 </style>
 
@@ -193,7 +245,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 <div><b class="serif">Returns</b><p>Can be an unknown without properly managed capital allocation.</p></div>
 <div class="t"><b class="serif">Taxes</b><p>Can reduce returns on investment portfolios.</p></div>
 </div>
-<div id="retsl" class="sliders"></div>
+<button class="ghost" id="retbtn"></button>
 </div>
 <div class="side">
 <div class="panel">
@@ -233,7 +285,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 </div>
 <div class="side">
 <div class="panel">
-<div class="gaphead"><div><span class="lbl">RSU tax due in April, each year</span><div class="big num gold" id="due"></div></div><div class="chips" id="brk2"></div></div>
+<div class="gaphead"><div><span class="lbl">RSU tax due in April, each year</span><div class="big num gold" id="due"></div></div><div class="gapsub"><span class="lbl">RSUs vesting</span><b class="num" id="vestv"></b><span class="lbl">Federal bracket</span><b class="num" id="brv"></b></div></div>
 <div class="wbars" id="wbars"></div>
 <p class="note" id="duenote"></p>
 </div>
@@ -261,7 +313,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 <div class="side">
 <h2>How much rides on one stock?</h2>
 <p class="lede">RSUs build wealth fast, and they build it in one place. Move the drop to see what a fall in the company’s share price does to the whole picture.</p>
-<div id="dropsl" class="sliders"></div>
+<div><span class="lbl">If the share price falls</span><div class="chips" id="dropc" style="margin-top:8px"></div></div>
 </div>
 <div class="side">
 <div class="panel">
@@ -417,7 +469,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 <script>
 {
 const $=id=>document.getElementById(id);
-const SAMPLE={age:38,retire:60,salary:240000,vest:180000,held:420000,inv:350000,k401:280000,roth:60000,save:3000,br:.35,drop:30};
+const SAMPLE={name:'Jordan Ellis',bm:4,by:1988,inc:1,retire:60,vest:180000,held:420000,inv:350000,k401:280000,roth:60000,save:3000,drop:30};
 const S=Object.assign({},SAMPLE,{q:-1,cover:{inv:true},mkt:'down',veh:'PLI',gate:0,step:1});
 const money=v=>{const a=Math.abs(v),s=v<0?'−':'';if(a>=1e6)return s+'$'+(a/1e6).toFixed(a>=1e7?1:2)+'M';if(a>=1e4)return s+'$'+Math.round(a/1e3)+'K';return s+'$'+Math.round(a).toLocaleString('en-US')};
 const full=v=>'$'+Math.round(v).toLocaleString('en-US');
@@ -438,7 +490,7 @@ $('rail').addEventListener('click',e=>{const b=e.target.closest('button');if(b)g
 $('prev').onclick=()=>go(cur-1);
 $('nextb').onclick=()=>go(cur===secs.length-1?0:cur+1);
 document.querySelectorAll('[data-next]').forEach(b=>b.onclick=()=>go(cur+1));
-document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1)});
+document.addEventListener('keydown',e=>{if(!$('ix').hidden)return;if(/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1)});
 window.addEventListener('hashchange',()=>{const i=ids.indexOf(location.hash.slice(1));if(i>=0&&i!==cur)go(i)});
 
 /* sliders */
@@ -455,13 +507,77 @@ const SL={
  drop:['Company share price falls',0,70,5,v=>v+'%']};
 const mk=(host,keys)=>{$(host).innerHTML=keys.map(k=>{const[l,mn,mx,st]=SL[k];return`<label class="sl"><span>${l}</span><b class="num" id="v_${k}_${host}"></b><input type="range" id="r_${k}_${host}" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${S[k]}"></label>`}).join('');
  $(host).addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;S[k]=+e.target.value;if(k==='age'&&S.retire<=S.age)S.retire=S.age+1;render()})};
-mk('sliders',['age','salary','vest','held','inv','k401','roth','save']);mk('retsl',['retire']);mk('dropsl',['drop']);
+
 const syncSl=()=>document.querySelectorAll('.sl input').forEach(r=>{const k=r.dataset.k;if(+r.value!==S[k])r.value=S[k];const[,mn,mx,,f]=SL[k];r.style.setProperty('--p',((S[k]-mn)/(mx-mn)*100)+'%');$('v_'+k+'_'+r.closest('.sliders').id).textContent=f(S[k])});
-const BR=[.24,.32,.35,.37];
-const brk=h=>{$(h).innerHTML=BR.map(b=>`<button class="chip" data-b="${b}">${Math.round(b*100)}%</button>`).join('');$(h).onclick=e=>{const b=e.target.closest('[data-b]');if(b){S.br=+b.dataset.b;render()}}};
-brk('brk');brk('brk2');
+$('dropc').innerHTML=[20,30,50].map(v=>`<button class="chip" data-d="${v}">${v}%</button>`).join('');
+$('dropc').onclick=e=>{const b=e.target.closest('[data-d]');if(b){S.drop=+b.dataset.d;render()}};
 $('reset').onclick=()=>{Object.assign(S,SAMPLE);render()};
 
+
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const ageFrom=(m,y)=>{const n=new Date();return n.getFullYear()-y-((n.getMonth()+1)<m?1:0)};
+const parseMoney=t=>{const s=String(t).toLowerCase().replace(/[$,\s]/g,'');const m=s.match(/^(\d*\.?\d+)([km]?)$/);if(!m)return null;return Math.round(parseFloat(m[1])*(m[2]==='k'?1e3:m[2]==='m'?1e6:1))};
+const escA=t=>String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+const first=n=>(String(n).trim().split(/\s+/)[0]||'the client');
+const Intake=o=>{
+ let i=0;
+ const val=(q,k)=>q.kind==='money'||(q.fields&&q.fields.find(f=>f[0]===k&&f[2]!=='age'))?full(S[k]):S[k];
+ const html=q=>{
+  if(q.type==='text')return`<input class="ixin" id="ixt" value="${escA(S[q.k])}" autocomplete="off" aria-label="${escA(q.ph||'Answer')}">`;
+  if(q.type==='birth'){const yr=new Date().getFullYear();return`<div class="ixbd"><label><span>Month</span><input class="ixin m" id="ixm" inputmode="numeric" maxlength="2" value="${String(S.bm).padStart(2,'0')}" aria-label="Birth month"></label><i>/</i><label><span>Year</span><input class="ixin y" id="ixy" inputmode="numeric" maxlength="4" value="${S.by}" aria-label="Birth year"></label><b class="ixage num" id="ixage"></b></div>`}
+  if(q.type==='chips'){const op=typeof q.opts==='function'?q.opts():q.opts;return`<div class="ixchips">${op.map(([v,l,s])=>`<button data-v="${v}" aria-pressed="${S[q.k]==v}">${l}${s?`<small>${s}</small>`:''}</button>`).join('')}</div>`}
+  return`<div class="ixgrid">${q.fields.map(([k,l,kind])=>`<label><span>${l}</span><input class="ixin" data-k="${k}" data-kind="${kind||'money'}" inputmode="${kind==='age'||kind==='num'?'numeric':'decimal'}" value="${kind==='age'||kind==='num'?S[k]:full(S[k])}" autocomplete="off"></label>`).join('')}</div>`};
+ const err=t=>{$('ixerr').textContent=t||''};
+ const ageTxt=()=>{const m=+$('ixm').value,y=+$('ixy').value,yr=new Date().getFullYear();$('ixage').textContent=(m>=1&&m<=12&&y>1930&&y<=yr-18)?'Age '+ageFrom(m,y):''};
+ const bind=q=>{
+  const f=$('ixf');
+  if(q.type==='text')$('ixt').oninput=e=>{S[q.k]=e.target.value;o.change()};
+  if(q.type==='birth'){const m=$('ixm'),y=$('ixy');
+   m.oninput=()=>{m.value=m.value.replace(/\D/g,'');if(m.value.length===2||(+m.value>1&&m.value.length===1)){if(m.value.length===1)m.value='0'+m.value;y.focus();y.select()}ageTxt()};
+   y.oninput=()=>{y.value=y.value.replace(/\D/g,'');ageTxt()};ageTxt()}
+  if(q.type==='chips')f.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{S[q.k]=isNaN(+b.dataset.v)?b.dataset.v:+b.dataset.v;q.set&&q.set(S[q.k]);o.change();f.querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b));setTimeout(next,170)});
+  f.querySelectorAll('[data-k]').forEach(inp=>{const k=inp.dataset.k,kind=inp.dataset.kind;
+   inp.onfocus=()=>inp.select();
+   inp.oninput=()=>{const v=kind==='money'?parseMoney(inp.value):parseInt(inp.value,10);if(v!==null&&!isNaN(v)){S[k]=v;o.change();err('')}};
+   inp.onblur=()=>{if(kind==='money')inp.value=full(S[k])}});
+ };
+ const check=q=>{
+  if(q.type==='birth'){const m=+$('ixm').value,y=+$('ixy').value,yr=new Date().getFullYear();if(!(m>=1&&m<=12))return'Enter the birth month as 1 to 12.';if(!(y>1930&&y<=yr-18))return'Enter a four-digit birth year.';S.bm=m;S.by=y;o.change()}
+  if(q.type==='text'&&!String(S[q.k]).trim())return'Enter a name to continue.';
+  if(q.check){const e=q.check();if(e)return e}
+  return''};
+ const show=k=>{i=Math.max(0,Math.min(o.qs.length-1,k));const q=o.qs[i];
+  $('ixn').textContent=`${i+1} of ${o.qs.length}`;$('ixbar').style.width=((i+1)/o.qs.length*100)+'%';
+  $('ixq').textContent=typeof q.t==='function'?q.t():q.t;$('ixh').textContent=(typeof q.h==='function'?q.h():q.h)||'';
+  $('ixf').innerHTML=html(q);err('');bind(q);
+  $('ixback').disabled=i===0;$('ixnext').hidden=q.type==='chips';$('ixnext').textContent=i===o.qs.length-1?o.last:'Continue';$('ixhint').textContent=q.type==='chips'?'Choose one to continue':'or press Enter';
+  const b=$('ixbody');b.classList.remove('in');void b.offsetWidth;b.classList.add('in');
+  const fo=$('ixf').querySelector('input,[aria-pressed=true],button');if(fo){fo.focus({preventScroll:true});if(fo.select)fo.select()}};
+ const next=()=>{const q=o.qs[i],e=check(q);if(e){err(e);return}if(i===o.qs.length-1){close();o.done()}else show(i+1)};
+ const open=k=>{$('ix').hidden=false;document.body.style.overflow='hidden';show(k||0)};
+ const close=()=>{$('ix').hidden=true;document.body.style.overflow='';o.change()};
+ $('ixnext').onclick=next;$('ixback').onclick=()=>show(i-1);$('ixclose').onclick=()=>{close();o.closed&&o.closed()};
+ $('ix').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.target.closest('.ixchips')&&!e.target.closest('.ixnav')){e.preventDefault();next()}if(e.key==='Escape'){close();o.closed&&o.closed()}});
+ return{open,close,isOpen:()=>!$('ix').hidden};
+};
+const answers=(host,rows,ix)=>{$(host).innerHTML=rows.map(([l,f,q],n)=>`<button data-q="${q}"><span>${l}</span><em>Edit</em><b class="num"></b></button>`).join('');
+ const bs=[...$(host).children];bs.forEach(b=>b.onclick=()=>ix.open(+b.dataset.q));
+ return()=>bs.forEach((b,n)=>{b.querySelector('b').textContent=rows[n][1]()})};
+
+const INC={1:'$500K–$750K',2:'$750K–$1M',3:'$1M or more'};
+const derive=()=>{S.age=ageFrom(S.bm,S.by);S.br=S.inc===1?.35:.37;if(S.retire<=S.age)S.retire=S.age+1};
+const QS=[
+ {t:'Who are we planning for?',h:'First and last name.',type:'text',k:'name',ph:'Client name'},
+ {t:()=>`When was ${first(S.name)} born?`,h:'Month and year.',type:'birth'},
+ {t:'What is the household income?',h:'Every household in this demo earns $500K or more a year. Income sets the federal bracket.',type:'chips',k:'inc',opts:[[1,'$500K–$750K','35% federal bracket'],[2,'$750K–$1M','37% federal bracket'],[3,'$1M or more','37% federal bracket']]},
+ {t:'What does the company equity look like?',h:'Type 180k or 1.2m.',type:'fields',fields:[['vest','RSUs vesting each year'],['held','Company stock still held']]},
+ {t:'What are the account balances today?',h:'Leave any account at $0 if the client doesn’t have one.',type:'fields',fields:[['inv','Brokerage'],['k401','401(k)'],['roth','Roth IRA']]},
+ {t:'How much is saved, and when should work become optional?',h:'Monthly savings go to brokerage in the projections.',type:'fields',fields:[['save','Saved each month'],['retire','Financial independence at age','age']],check:()=>S.retire<=ageFrom(S.bm,S.by)?'Choose an age later than today’s age.':''}];
+const ANS=[['Client',()=>S.name,0],['Born',()=>`${MON[S.bm-1]} ${S.by} · age ${S.age}`,1],['Household income',()=>`${INC[S.inc]} · ${Math.round(S.br*100)}% bracket`,2],['RSUs vesting each year',()=>full(S.vest),3],['Company stock still held',()=>full(S.held),3],['Brokerage',()=>full(S.inv),4],['401(k)',()=>full(S.k401),4],['Roth IRA',()=>full(S.roth),4],['Saved each month',()=>full(S.save),5],['Financial independence at',()=>'Age '+S.retire,5]];
+
+const ix=Intake({last:'Build the plan',change:()=>render(),done:()=>go(ids.indexOf('clarity')),qs:QS});
+const ansR=answers('ans',ANS,ix);
+$('begin').onclick=()=>ix.open(0);$('editall').onclick=()=>ix.open(0);$('retbtn').onclick=()=>ix.open(5);
 /* clarity */
 const Q=['Am I making smart decisions?','Am I missing anything important?','Am I on the right path?'];
 $('qs').innerHTML=Q.map((q,i)=>`<button class="q" data-q="${i}"><span class="serif">${q}</span><span class="tick"></span></button>`).join('');
@@ -493,7 +609,7 @@ const P=[['Understand','What’s most important, what you’re trying to accompl
 let ps=0;
 $('proc').innerHTML=P.map(([a,b],i)=>`<button class="st" data-p="${i}"><span class="o"></span><span><b>${a}</b><span>${b}</span></span></button>`).join('');
 $('proc').onclick=e=>{const b=e.target.closest('[data-p]');if(b){ps=+b.dataset.p;render()}};
-$('book').onclick=()=>{const d=$('ndate').value,t=$('ntime').value;const nm=$('client').value.trim()||'the client';
+$('book').onclick=()=>{const d=$('ndate').value,t=$('ntime').value;const nm=S.name.trim()||'the client';
  let when='';if(d){const[y,m,dd]=d.split('-').map(Number);when=new Date(y,m-1,dd).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}
  if(t){const[h,mi]=t.split(':').map(Number);when+=(when?' at ':'')+((h%12)||12)+(mi?':'+String(mi).padStart(2,'0'):'')+(h<12?' am':' pm')}
  $('booked').hidden=false;$('booked').textContent=when?`Planning meeting with ${nm}: ${when}.`:'Choose a date for the planning meeting.'};
@@ -522,7 +638,9 @@ const ro=new ResizeObserver(drawGrow);ro.observe(gs);
 
 /* render */
 function render(){
- syncSl();
+ derive();ansR&&ansR();
+ document.querySelectorAll('[data-d]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.d===S.drop));
+ $('retbtn').textContent='Financial independence at age '+S.retire+' · Edit';$('vestv').textContent=full(S.vest);$('brv').textContent=Math.round(S.br*100)+'%';
  document.querySelectorAll('[data-b]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.b===S.br));
  const nw=S.held+S.inv+S.k401+S.roth,pc=nw?S.held/nw:0;
  $('nw').textContent=money(nw);$('pct').textContent=Math.round(pc*100)+'%';$('taxlater').textContent=money(S.k401);
@@ -550,11 +668,10 @@ function render(){
  $('srcs').innerHTML=SRC.map(([n,k])=>{let cl='src';if(S.mkt==='up'){if(k==='eq')cl+=' on'}else{if(k==='eq')cl+=' off';if(k==='cv')cl+=' cv'}return`<span class="${cl}">${n}</span>`}).join('');
  $('rsay').textContent=S.mkt==='up'?'Market up: withdraw from investments.':'Market down: pause equity withdrawals and draw from cash value.';
  document.querySelectorAll('.st').forEach(s=>s.setAttribute('aria-pressed',+s.dataset.p===ps));
- $('cname').textContent=$('client').value.trim()||'the client';
+ $('cname').textContent=S.name.trim()||'the client';
  $('sumq').textContent=S.q>=0?Q[S.q]:'Am I on the right path?';
  $('srows').innerHTML=[['Invested net worth',money(nw)],['In one company',Math.round(pc*100)+'%'],['RSU tax due each April',full(t.due)],['Lost to taxes by '+S.retire,money(a-b)],['Areas covered today',c+' of 8'],['Next step','Analyze']].map(([l,v])=>`<div><span class="lbl">${l}</span><b class="num">${v}</b></div>`).join('');
 }
-$('client').addEventListener('input',render);
 const start=ids.indexOf(location.hash.slice(1));go(start>=0?start:0);
 window.addEventListener('load',()=>window.scrollTo(0,0));
 }
